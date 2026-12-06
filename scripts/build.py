@@ -2,7 +2,7 @@ import json,os,subprocess,tempfile
 from pathlib import Path
 from common import ROOT,dependencies,digest
 
-NAMES=['pikacam.dll','mf.dll','sdk-proxy.dll','usb-opencl.so','dgg-device-memory.so','v4l2-helper','sdk-frame-helper','bridge-probe.exe','real-frame-probe.exe','sdk-connect-probe.exe','control-probe.exe','opencl-probe.exe','graphics-probe.exe']
+NAMES=['pikacam.dll','mf.dll','sdk-proxy.dll','usb-opencl.so','dgg-device-memory.so','opencl-vendor.so','v4l2-helper','sdk-frame-helper','bridge-probe.exe','real-frame-probe.exe','sdk-connect-probe.exe','control-probe.exe','opencl-probe.exe','graphics-probe.exe']
 # Release builds link libyuv/libjpeg statically: distributions name libyuv differently.
 PORTABLE_YUV=['-Wl,-Bstatic','-lyuv','-ljpeg','-Wl,-Bdynamic','-lstdc++','-lm']
 
@@ -24,7 +24,7 @@ def build(c,portable=False):
         for name in ('v4l2-helper','sdk-frame-helper'):
             yuv=(PORTABLE_YUV if portable else ['-lyuv']) if name=='sdk-frame-helper' else []
             run(['gcc','-O2','-Wall','-Wextra','-Werror',src/(name+'.c'),'-o',tmp/name,*yuv])
-        for name in ('usb-opencl','dgg-device-memory'):
+        for name in ('usb-opencl','dgg-device-memory','opencl-vendor'):
             run(['gcc','-O2','-Wall','-Wextra','-Werror','-fPIC','-shared',ROOT/'src/opencl'/(name+'.c'),'-ldl','-pthread','-o',tmp/(name+'.so')])
         for name in ('kernel32','user32','gdi32','opengl32'):
             run(['llvm-dlltool','-m','i386:x86-64','-d',ROOT/'src/probes'/(name+'.def'),'-l',tmp/(name+'.lib')])

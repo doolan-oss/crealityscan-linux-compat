@@ -17,10 +17,27 @@ laptop GPU. Other distributions and GPUs may work but are untested; read
    - Arch/CachyOS: `sudo pacman -S --needed git bubblewrap python psmisc procps-ng`
    - Ubuntu 24.04: `sudo apt install git bubblewrap python3 psmisc procps`
 
+   The CrealityScan installer is a 32-bit Windows program, so Wine also needs
+   32-bit X11 libraries. Systems with Steam usually have them already. On
+   Debian/Ubuntu:
+
+   ```sh
+   sudo dpkg --add-architecture i386 && sudo apt update
+   sudo apt install libx11-6:i386 libxext6:i386 libxcursor1:i386 libxi6:i386 \
+     libxfixes3:i386 libxcomposite1:i386 libxinerama1:i386 libxrender1:i386 \
+     libxrandr2:i386 libxxf86vm1:i386 libfontconfig1:i386
+   ```
+
+   Without them the installer stops with `System Error. Code: 120. Call not
+   implemented.` in its `installer.log`.
+
    Your GPU also needs a Vulkan driver and an OpenCL driver. On AMD, the tested
    OpenCL driver is ROCm (`rocm-opencl-runtime` on Arch/CachyOS). On NVIDIA, use
    the proprietary driver with its OpenCL support (`opencl-nvidia` on Arch).
    On laptops with both Intel and NVIDIA graphics, setup selects the NVIDIA GPU.
+   AMD GPUs without ROCm (for example integrated Radeon graphics) can use Mesa's
+   Rusticl OpenCL driver with extra settings; see
+   [docs/SETUP.md](docs/SETUP.md#configure-fish-and-bash-compatible).
 2. Download **CrealityScan 4.3.2 for Windows** (`CrealityScan_win_4.3.2.exe`)
    from Creality into your Downloads folder.
 3. Get this project and run setup:

@@ -59,7 +59,12 @@ host network services and abstract Unix sockets, including the abstract
 sockets of X servers. In isolated display mode, the desktop X server's cookie is
 still withheld, but permissive host X-server access rules would let the app reach
 it in Wi-Fi mode. Do not treat Wi-Fi mode as equivalent to USB security
-isolation. A separate network broker would require additional implementation and
+isolation.
+`launch --mode usb --network` (same `allow_host_network: true` opt-in) gives a
+USB session this same host network, for example once to download calibration
+board data; the scanner is still passed through. Network sessions also see the
+host's public CA certificates (`/etc/ssl/certs`) so HTTPS can be verified.
+A separate network broker would require additional implementation and
 scanner validation. Nothing here authenticates the vendor SDK's Wi-Fi protocol.
 
 ## Integrity

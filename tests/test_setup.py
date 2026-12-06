@@ -20,6 +20,16 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(e['CREALITY_PREFIX_GUARD'],str(c['prefix']))
             self.assertIn('opencl=b',e['WINEDLLOVERRIDES']);self.assertNotIn('ROCR_VISIBLE_DEVICES',e)
             self.assertTrue(winpath(c['prefix']).startswith('Z:\\'))
+    def test_opencl_vendor_fix_is_opt_in(self):
+        with tempfile.TemporaryDirectory()as d:
+            p=self.config(d);c=load(p);e=environment(c,Path(d))
+            self.assertNotIn('opencl-vendor.so',e.get('LD_PRELOAD',''));self.assertNotIn('CREALITY_OPENCL_VENDOR_FIX',e)
+            raw=json.loads(p.read_text());raw['opencl_vendor_fix']=True;p.write_text(json.dumps(raw))
+            e=environment(load(p),Path(d))
+            self.assertIn('/run/creality-source/build/opencl-vendor.so',e['LD_PRELOAD'].split(':'))
+            self.assertEqual(e['CREALITY_OPENCL_VENDOR_FIX'],'1')
+            raw['opencl_vendor_fix']='yes';p.write_text(json.dumps(raw))
+            with self.assertRaisesRegex(ValueError,'opencl_vendor_fix'):load(p)
     def test_unknown_environment_and_relative_paths_rejected(self):
         with tempfile.TemporaryDirectory()as d:
             p=self.config(d);c=json.loads(p.read_text());c['environment']={'LD_PRELOAD':'/bad.so'};p.write_text(json.dumps(c))
