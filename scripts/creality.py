@@ -92,9 +92,10 @@ def prepare_exports(c):
     if moved:print('Moved into it from the prefix:',', '.join(moved),flush=True)
     for folder in kept:print('Note: left in the prefix (name already used, other disk or unexpected link):',folder,flush=True)
 
-def launch(c,mode,smoke=False):
-    if mode=='wifi' and not c.get('allow_host_network',False):
-        raise RuntimeError('Wi-Fi requires explicit allow_host_network=true; read the weaker isolation boundary in SECURITY.md')
+def launch(c,mode,smoke=False,network=False):
+    network=(network or mode=='wifi') and not smoke
+    if network and not c.get('allow_host_network',False):
+        raise RuntimeError(('Wi-Fi' if mode=='wifi' else 'Network access')+' requires explicit allow_host_network=true; read the weaker isolation boundary in SECURITY.md')
     dependencies(c);lock=owned(c);verify_install(c);log=logdir(c,'smoke'if smoke else mode);prepare_exports(c)
     e={};nodes=[];scanner_lock=None
     if mode=='usb' and not smoke:
@@ -102,7 +103,7 @@ def launch(c,mode,smoke=False):
         e,nodes,scanner_lock=prepare(c)
     if smoke:e['DXVK_HUD']='devinfo'
     code=wine(c,log,[winpath(appdir(c)/'CrealityScan.exe'),'-logFile',winpath(log/'Player.log')],
-              extra=e,devices=nodes,network=mode=='wifi' and not smoke,seconds=35 if smoke else 0,workdir=appdir(c),exports=True)
+              extra=e,devices=nodes,network=network,seconds=35 if smoke else 0,workdir=appdir(c),exports=True)
     if smoke:
         player=stateio.read_text(log/'Player.log')if (log/'Player.log').exists()else ''
         success=code in (0,124) and any(s in player for s in ('HomeState','HomePanel')) and 'Direct3D' in player
@@ -121,6 +122,7 @@ def main():
     for cmd in ('doctor','install','diagnose','smoke'):sub.add_parser(cmd)
     p=sub.add_parser('build');p.add_argument('--portable',action='store_true',help='link libyuv statically (release builds)')
     p=sub.add_parser('launch');p.add_argument('--mode',choices=('usb','wifi'),default='usb')
+    p.add_argument('--network',action='store_true',help='USB mode with host network, e.g. to download calibration board data (needs allow_host_network)')
     args=ap.parse_args()
     if args.command=='survey':
         import survey;print(survey.report());return
@@ -153,7 +155,7 @@ def main():
     elif args.command=='install':install(c)
     elif args.command=='diagnose':diagnose(c)
     elif args.command=='smoke':launch(c,'usb',smoke=True)
-    elif args.command=='launch':launch(c,args.mode)
+    elif args.command=='launch':launch(c,args.mode,network=args.network)
 
 def notify(message):
     # Menu launches have no terminal; show failures on the desktop instead.

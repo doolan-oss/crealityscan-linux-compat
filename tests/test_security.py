@@ -164,6 +164,21 @@ class SecurityTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'opt in'):
             common.sandbox(c,Path('/log'),{},gpu=False,network=True)
 
+    def test_network_mode_shares_ca_certificates_only_when_opted_in(self):
+        c={'runner':Path('/runner'),'data_dir':Path('/state'),'prefix':Path('/state/prefix')}
+        with patch('common.Path.exists',return_value=True),patch('common.Path.resolve',lambda p:p):
+            offline=common.sandbox(c,Path('/log'),{},gpu=False)
+            online=common.sandbox({**c,'allow_host_network':True},Path('/log'),{},gpu=False,network=True)
+        self.assertNotIn('/etc/ssl/certs',offline);self.assertIn('--unshare-net',offline)
+        self.assertIn('/etc/ssl/certs',online);self.assertNotIn('--unshare-net',online)
+
+    def test_usb_network_launch_requires_opt_in(self):
+        import creality
+        with patch('creality.dependencies') as deps:
+            with self.assertRaisesRegex(RuntimeError,'Network access requires explicit allow_host_network'):
+                creality.launch({'allow_host_network':False},'usb',network=True)
+            deps.assert_not_called()
+
     def test_wine_returns_sandbox_exit_code(self):
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as tmp:

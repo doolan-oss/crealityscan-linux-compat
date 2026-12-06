@@ -41,7 +41,11 @@ may open in the install folder first, so choose Documents. Importing a model
 needs it copied into the exports folder. Wi-Fi requires the user's existing
 network setup and shares host networking; see [SECURITY.md](../SECURITY.md) for
 this weaker boundary. USB mode deliberately has no network, so vendor
-cloud/login/update services may log expected failures.
+cloud/login/update services may log expected failures. Calibration downloads
+the calibration board's data by serial number; for that, set
+`allow_host_network: true` and run one session with
+`python3 scripts/creality.py launch --mode usb --network`, then return to the
+menu entry (no network).
 
 The default desktop display shares your X server with other X11 apps; the
 optional isolated display (xwayland-satellite) needs XWayland 23.1+ and is not

@@ -26,6 +26,7 @@ def load(path):
     if not isinstance(env,dict) or set(env)-ENV_KEYS or not all(isinstance(v,str) and '\0' not in v for v in env.values()):raise ValueError('Unsupported environment configuration')
     for key in ('blue_laser_fix','device_memory_fix'):
         if not isinstance(c.get(key),bool):raise ValueError(f'{key} must be boolean')
+    if not isinstance(c.get('opencl_vendor_fix',False),bool):raise ValueError('opencl_vendor_fix must be boolean')
     if not isinstance(c.get('allow_host_network',False),bool):raise ValueError('allow_host_network must be boolean')
     c['display']=c.get('display') or 'desktop'
     if c['display'] not in MODES:raise ValueError('display must be "desktop" or "isolated"')
@@ -81,6 +82,7 @@ def environment(c,log,backend='disabled'):
     preload=[]
     if c['blue_laser_fix']:preload.append(str(RUNTIME_ROOT/'build/usb-opencl.so'));e['CREALITY_BLUE_LASER_FIX']='1'
     if c['device_memory_fix']:preload.append(str(RUNTIME_ROOT/'build/dgg-device-memory.so'));e['CREALITY_DGG_DEVICE_MEMORY']='1'
+    if c.get('opencl_vendor_fix'):preload.append(str(RUNTIME_ROOT/'build/opencl-vendor.so'));e['CREALITY_OPENCL_VENDOR_FIX']='1'
     if preload:e['LD_PRELOAD']=':'.join(preload)
     return e
 
@@ -108,7 +110,8 @@ def sandbox(c,log,e,*,display=None,gpu=True,network=False,devices=(),installer=F
     if network:
         # Separate network namespace is deliberately replaced only for Wi-Fi.
         cmd.remove('--unshare-net')
-        for name in ('hosts','resolv.conf'):
+        # Public CA certificates: Wine verifies HTTPS against the host trust store.
+        for name in ('hosts','resolv.conf','ssl/certs'):
             p=Path('/etc')/name
             if p.exists():cmd+=['--ro-bind',str(p.resolve()),str(p)]
     if gpu:
