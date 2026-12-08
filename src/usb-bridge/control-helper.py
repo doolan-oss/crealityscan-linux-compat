@@ -46,6 +46,10 @@ units = parse_units(os.environ.get('PIKA_XU', '4:a15157a5c5f35e4a8d5a6854b8fa271
 endpoint_units = [parse_units(os.environ.get(f'PIKA_XU_{n}')) if os.environ.get(f'PIKA_XU_{n}') else units
                   for n in range(len(nodes))]
 
+# The exposure mode the colour camera (the last one) gets for auto; see models.py.
+colour_auto = int(os.environ.get('PIKA_COLOUR_AUTO_EXPOSURE', '0'))
+if colour_auto not in (0,2,3): raise SystemExit('invalid PIKA_COLOUR_AUTO_EXPOSURE')
+
 locks = [threading.RLock() for _ in nodes]
 state = []
 for index, node in enumerate(nodes):
@@ -128,7 +132,11 @@ class Handler(socketserver.BaseRequestHandler):
                     elif op==12:
                         if selector not in allowed_controls or n!=4: raise OSError(errno.EINVAL,'control bounds')
                         if selector not in state[ep]['saved']: state[ep]['saved'][selector]=ctrl_get(fd,selector)
-                        ctrl_set(fd,selector,struct.unpack('<i',payload)[0])
+                        value=struct.unpack('<i',payload)[0]
+                        replace=selector==0x009a0901 and value==0 and colour_auto and ep==len(nodes)-1
+                        ctrl_set(fd,selector,colour_auto if replace else value)
+                        # Writing the mode makes the camera drop its gain: set it again.
+                        if replace: ctrl_set(fd,0x00980913,ctrl_get(fd,0x00980913))
                     else: raise OSError(errno.ENOTSUP,'operation')
             except OSError as e: error=e.errno
             declared=bool(state[ep]['declared'].get(unit,0)>>(selector-1)&1) if unit and selector else None

@@ -28,6 +28,8 @@ class Model:
     units_per_camera: bool = False
     # Refuse frames that arrive without UVC metadata (timestamps for sync).
     needs_metadata: bool = True
+    # V4L2 exposure mode the colour camera gets when the app asks for auto (0).
+    colour_auto_exposure: int = 0
 
 
 def decoded(modes):
@@ -82,7 +84,9 @@ MODELS = {m.key: m for m in (
               decoded((*(('YUYV', w, h, LITE_COLOUR_RATES) for w, h in OTTER_COLOUR_SIZES),
                        *(('MJPG', w, h, LITE_COLOUR_RATES) for w, h in OTTER_COLOUR_SIZES)))),
           experimental=True, note='untested: no scan made yet',
-          units_per_camera=True, needs_metadata=False),
+          # With the scanner's pulsed white light on, auto exposure goes black when the
+          # scanner moves and stays black. Mode 2, the camera's default, keeps working.
+          units_per_camera=True, needs_metadata=False, colour_auto_exposure=2),
 )}
 BY_PID = {m.pid: m for m in MODELS.values()}
 
@@ -187,6 +191,8 @@ def environment(model, descriptors):
             e[f'PIKA_XU_{n}'] = ';'.join(f'{u}:{g}:{m or 0xffffffff:x}' for u, g, m in own) or 'none'
     if not model.needs_metadata:
         e['PIKA_METADATA_REQUIRED'] = '0'
+    if model.colour_auto_exposure:
+        e['PIKA_COLOUR_AUTO_EXPOSURE'] = str(model.colour_auto_exposure)
     return e
 
 
