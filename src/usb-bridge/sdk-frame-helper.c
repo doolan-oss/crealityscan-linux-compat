@@ -269,6 +269,14 @@ static int capture_open(struct capture *c, const char *node, const char *metanod
   c->streaming = 1;
   return 0;
 }
+/* Decode an MJPEG frame to BGR24 (with an argb buffer) or NV12. Returns the
+ * decoded size, or 0 if the frame is damaged. */
+static uint32_t color_frame(const unsigned char *jpeg,size_t length,unsigned char *argb,unsigned char *out,int w,int h){
+  int dw=0,dh=0,pixel_count=w*h;
+  if(MJPGSize(jpeg,length,&dw,&dh)||dw!=w||dh!=h)return 0;
+  if(argb)return MJPGToARGB(jpeg,length,argb,w*4,w,h,w,h)||ARGBToRGB24(argb,w*4,out,w*3,w,h)?0:pixel_count*3;
+  return MJPGToNV12(jpeg,length,out,w,out+pixel_count,w,w,h,w,h)?0:pixel_count*3/2;
+}
 static int capture_frame(struct capture *c, unsigned char *out, uint32_t *header, unsigned char *meta) {
   struct pollfd p = {.fd = c->fd, .events = POLLIN};
   int r;
@@ -368,10 +376,12 @@ static void client(int sock, const char **nodes) {
       if (op != 'N') break;
       uint32_t h[8] = {0};unsigned char meta[256]={0};
       /* A restarted stream often begins with a burst of frame fragments, dozens
-       * within a few ms: skip damaged frames for up to 1.5 s before giving up. */
+       * within a few ms: skip damaged frames for up to 1.5 s before giving up.
+       * The kernel does not flag every colour fragment; those fail to decode. */
       unsigned damaged=0;struct timespec start,now;clock_gettime(CLOCK_MONOTONIC,&start);
       for(unsigned skipped=0;skipped<8;){
         int r=capture_frame(&c,pixels,h,meta);
+        if(!r&&convert_color&&!(h[1]=color_frame(pixels,h[1],argb,converted,(int)width,(int)height)))r=1;
         if(r>0){
           damaged++;clock_gettime(CLOCK_MONOTONIC,&now);
           if(!stopping&&(now.tv_sec-start.tv_sec)*1000+(now.tv_nsec-start.tv_nsec)/1000000<1500)continue;
@@ -386,14 +396,7 @@ static void client(int sock, const char **nodes) {
         if(metadata_required){h[0]=ENODATA;fprintf(stderr,"No paired UVC metadata after 8 frames\n");}
         else if(!(h[2]%120)||h[2]<5)fprintf(stderr,"endpoint %u: frame %u sent without UVC metadata\n",req[1],h[2]);
       }
-      unsigned char *output=pixels;
-      if(!h[0]&&convert_color){
-        int decoded_width=0,decoded_height=0,w=(int)width,ht=(int)height;
-        if(MJPGSize(pixels,h[1],&decoded_width,&decoded_height)||decoded_width!=w||decoded_height!=ht||
-           (convert_rgb?(MJPGToARGB(pixels,h[1],argb,w*4,w,ht,w,ht)||ARGBToRGB24(argb,w*4,converted,w*3,w,ht)):MJPGToNV12(pixels,h[1],converted,w,converted+pixel_count,w,w,ht,w,ht))){
-          h[0]=EILSEQ;fprintf(stderr,"MJPEG color conversion failed (decoded %dx%d)\n",decoded_width,decoded_height);
-        }else {h[1]=convert_rgb?pixel_count*3:pixel_count*3/2;output=converted;}
-      }
+      unsigned char *output=convert_color?converted:pixels;
       if (all(sock, h, sizeof(h), 1) || h[0] || all(sock, output, h[1], 1) || all(sock,meta,h[6],1)) break;
     }
     free(argb);free(converted);free(pixels);
