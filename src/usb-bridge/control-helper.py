@@ -46,6 +46,20 @@ units = parse_units(os.environ.get('PIKA_XU', '4:a15157a5c5f35e4a8d5a6854b8fa271
 endpoint_units = [parse_units(os.environ.get(f'PIKA_XU_{n}')) if os.environ.get(f'PIKA_XU_{n}') else units
                   for n in range(len(nodes))]
 
+# The exposure mode the colour camera (the last one) gets for auto; see models.py.
+colour_auto = int(os.environ.get('PIKA_COLOUR_AUTO_EXPOSURE', '0'))
+if colour_auto not in (0,2,3): raise SystemExit('invalid PIKA_COLOUR_AUTO_EXPOSURE')
+# That mode is only for when the scanner's white light is on: it does not adapt, so
+# without the light the pictures come out almost black. The app switches the light
+# with vendor property 156, usually after it has asked for auto exposure.
+LIGHT_PROPERTY=156
+colour={'auto':False,'light':False}   # guarded by the colour camera's lock
+def light_request(payload):
+    """True/False when a vendor command switches the white light, otherwise None"""
+    if len(payload)<16 or payload[:2]!=b'GM' or struct.unpack_from('<H',payload,4)[0]!=2: return None
+    key,value=struct.unpack_from('<Ii',payload,8)
+    return bool(value) if key==LIGHT_PROPERTY else None
+
 locks = [threading.RLock() for _ in nodes]
 state = []
 for index, node in enumerate(nodes):
@@ -89,6 +103,13 @@ def ctrl_get(fd, key):
 def ctrl_set(fd,key,value):
     data=bytearray(struct.pack('<Ii',key,value)); fcntl.ioctl(fd,S_CTRL,data,True)
 
+def set_colour_auto(fd):
+    mode=colour_auto if colour['light'] else 0
+    ctrl_set(fd,0x009a0901,mode)
+    # Writing the mode makes the camera drop its gain: set it again.
+    ctrl_set(fd,0x00980913,ctrl_get(fd,0x00980913))
+    print(f'COLOUR auto exposure mode={mode} light={colour["light"]}',flush=True)
+
 # Limit standard writes to standard camera properties actually requested by the bridge.
 allowed_controls={0x00980900,0x00980901,0x00980902,0x00980903,0x0098090c,
                   0x00980910,0x00980913,0x0098091a,0x0098091b,0x0098091c,0x009a0901,0x009a0902}
@@ -121,6 +142,15 @@ class Handler(socketserver.BaseRequestHandler):
                             if n != length: raise OSError(errno.EINVAL,'XU length mismatch')
                             # Unmodified SDK commands only; no firmware/update API is invoked by our probe.
                             xu(ep,unit,selector,1,length,payload)
+                            light=light_request(payload) if colour_auto else None
+                            if light is not None:
+                                # Endpoint 0's lock is held here; nothing takes the two in the other order.
+                                with locks[-1]:
+                                    changed=light!=colour['light']; colour['light']=light
+                                    if changed and colour['auto']:
+                                        # The light itself did switch, so do not report this as its failure.
+                                        try: set_colour_auto(state[-1]['fd'])
+                                        except OSError as e: print(f'COLOUR auto exposure failed: {e}',flush=True)
                     elif op==10:
                         b=bytearray(68); struct.pack_into('<I',b,0,selector)
                         fcntl.ioctl(fd,QUERYCTRL,b,True); out=bytes(b)
@@ -128,7 +158,12 @@ class Handler(socketserver.BaseRequestHandler):
                     elif op==12:
                         if selector not in allowed_controls or n!=4: raise OSError(errno.EINVAL,'control bounds')
                         if selector not in state[ep]['saved']: state[ep]['saved'][selector]=ctrl_get(fd,selector)
-                        ctrl_set(fd,selector,struct.unpack('<i',payload)[0])
+                        value=struct.unpack('<i',payload)[0]
+                        if selector==0x009a0901 and colour_auto and ep==len(nodes)-1:
+                            if value==0: set_colour_auto(fd)
+                            else: ctrl_set(fd,selector,value)
+                            colour['auto']=value==0
+                        else: ctrl_set(fd,selector,value)
                     else: raise OSError(errno.ENOTSUP,'operation')
             except OSError as e: error=e.errno
             declared=bool(state[ep]['declared'].get(unit,0)>>(selector-1)&1) if unit and selector else None

@@ -129,7 +129,7 @@ def prepare(c,log=None):
         import survey
         status=' (experimental)' if model.experimental else ''
         shown={k:v for k,v in e.items() if k.startswith(('PIKA_MODES','PIKA_XU','PIKA_USB_PID','PIKA_USB_PRODUCT','PIKA_MODEL',
-                                                         'PIKA_CAMERA_NAME','PIKA_CAMERAS','PIKA_METADATA_REQUIRED'))}
+                                                         'PIKA_CAMERA_NAME','PIKA_CAMERAS','PIKA_METADATA_REQUIRED','PIKA_COLOUR_AUTO_EXPOSURE'))}
         text=[f'Scanner: {model.name}{status}, USB 2bc5:{model.pid}',*(f'{k}={v}' for k,v in sorted(shown.items())),
               'Extension units:',*units,*(f'Warning: {p}' for p in problems),*missing_modes(model,nodes),profile,survey.report()]
         stateio.write_new(Path(log)/'scanner.txt','\n'.join(t for t in text if t)+'\n')

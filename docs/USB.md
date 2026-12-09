@@ -19,6 +19,7 @@ the bridge used before profiles existed.
 | Creality Pika | 2bc5:0c0b | Supported |
 | Creality Sermoon S1 | 2bc5:0c06 | Experimental, untested; off by default |
 | Creality CR-Scan Otter | 2bc5:06da | Experimental, untested; off by default; needs helpers-v3 or newer |
+| Creality Otter Lite Basic | 2bc5:0c09 | Experimental; off by default; needs helpers built from this source |
 
 The Sermoon S1 profile comes from a user's `survey` report: the same interface
 layout and unit-4 extension unit as the Pika, an extra unit 6 (which the SDK is
@@ -43,6 +44,11 @@ bridge gives each Otter camera only its own units, in its own descriptor order
 (`PIKA_XU_0`, `_1`, `_2`). Y10 frames are passed on exactly as the camera sends
 them, and frames that arrive without UVC metadata are passed on (and logged)
 instead of refused. To try it, run `python3 scripts/creality.py experimental otter`.
+
+The Otter Lite Basic has the Otter's interface layout and units, at up to 60 fps
+on USB 3. Most of its frames reach user space without UVC metadata, so the frame
+helper rebuilds the missing 12-byte headers from the last good device timestamp.
+To try it, run `python3 scripts/creality.py experimental otter-lite-basic`.
 
 Each USB launch writes `scanner.txt` (model,
 profile, each camera's extension units and the controls they list, camera
@@ -70,7 +76,7 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2bc5", ATTRS{idProduct}=="0c0b", TAG+="ua
 ```
 
 `config/70-creality-pika.rules` contains these lines and the same two for the
-Sermoon S1 (`0c06`) and the CR-Scan Otter (`06da`). Desktop sessions usually get camera access automatically,
+Sermoon S1 (`0c06`), the CR-Scan Otter (`06da`) and the Otter Lite Basic (`0c09`). Desktop sessions usually get camera access automatically,
 but not HID access, which is why the rule is needed. Setup and each USB launch
 check that you can open the connected scanner's camera and HID nodes. If you
 can't, they name the blocked nodes and give the command that installs the rule;
