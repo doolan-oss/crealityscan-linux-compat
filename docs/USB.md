@@ -20,6 +20,7 @@ the bridge used before profiles existed.
 | Creality Sermoon S1 | 2bc5:0c06 | Experimental, untested; off by default |
 | Creality CR-Scan Otter | 2bc5:06da | Experimental, untested; off by default; needs helpers-v3 or newer |
 | Creality CR-Scan Raptor | 2bc5:06a8 | Experimental, untested; off by default; needs helpers-v3 or newer |
+| Creality CR-Scan Ferret SE | 2bc5:069c | Experimental, scanned by one owner; off by default; needs helpers-v3 or newer |
 
 The Sermoon S1 profile comes from a user's `survey` report: the same interface
 layout and unit-4 extension unit as the Pika, an extra unit 6 (which the SDK is
@@ -57,6 +58,15 @@ camera also lists a 14-bit format (`Y14`) that uvcvideo does not expose. The
 owner also found that an ASMedia ASM2142 card behind a VIA VL822 hub dropped
 left-camera frames, so use a port on the mainboard's own USB controller. To try
 it, run `python3 scripts/creality.py experimental raptor`.
+
+The CR-Scan Ferret profile comes from a Ferret SE, whose USB product name is just
+"CR-Scan Ferret"; whether other Ferret models share its product ID is not known.
+Its cameras, formats and extension units are the Otter's, except that unit 12
+lists no controls. Many frames arrive with empty UVC metadata, so, as on the Otter,
+metadata is not required. With the helpers-v3 frame helper that still limited the
+cameras to about 4 fps; with a helper that rebuilds the missing timestamps (PR #18)
+they ran at about 30 fps. Connect it to a USB 3 port. To try it, run
+`python3 scripts/creality.py experimental ferret`.
 
 Each USB launch writes `scanner.txt` (model,
 profile, each camera's extension units and the controls they list, camera

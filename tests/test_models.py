@@ -401,6 +401,25 @@ class LaunchTests(unittest.TestCase):
         self.assertNotIn('does not list', report)
         self.assertNotIn('RAPTOR9SERIAL', report)
 
+    def test_ferret_needs_the_experimental_setting(self):
+        fakesysfs.ferret(self.root)
+        with self.assertRaisesRegex(RuntimeError, r'CR-Scan Ferret is experimental.*creality.py experimental ferret'):
+            self.prepare(None)
+
+    def test_ferret_launch_environment(self):
+        device = fakesysfs.ferret(self.root)
+        self.config['experimental_scanners'] = ['ferret']
+        e, nodes = self.prepare(device, fakesysfs.formats_from_survey(fakesysfs.FERRET_SURVEY))
+        self.assertEqual((e['PIKA_USB_PID'], e['PIKA_MODEL_NAME'], e['PIKA_CAMERAS']), ('069c', 'CR-Scan Ferret', '3'))
+        self.assertEqual([e[f'PIKA_NODE_{n}'] for n in range(3)], ['/dev/video4', '/dev/video6', '/dev/video8'])
+        # Unit 12 lists no controls, so every selector is passed on to the kernel.
+        self.assertEqual((e['PIKA_XU_0'], e['PIKA_XU_1'], e['PIKA_XU_2']), (f'4:{U4}:1ffff', f'8:{U8}:7', f'12:{U12}:ffffffff'))
+        self.assertEqual(e['PIKA_METADATA_REQUIRED'], '0')
+        self.assertEqual(nodes, [f'/dev/video{n}' for n in range(4, 10)] + ['/dev/hidraw9'])
+        report = (self.log/'scanner.txt').read_text()
+        self.assertNotIn('does not list', report)
+        self.assertNotIn('FERRET5SERIAL', report)
+
     def test_otter_needs_the_experimental_setting(self):
         fakesysfs.otter(self.root)
         with self.assertRaisesRegex(RuntimeError, r'CR-Scan Otter is experimental.*creality.py experimental otter'):

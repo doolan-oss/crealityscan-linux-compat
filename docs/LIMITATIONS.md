@@ -13,9 +13,10 @@ on Ubuntu 24.04 and need glibc 2.39 or newer; GPU detection in setup picks one G
 setup and diagnostics with NVIDIA device access and PRIME offload; scanning on
 NVIDIA is not yet reported, and the RX 6800 XT allocation fix does not apply.
 USB support covers the Pika (USB ID 2bc5:0c0b). The Sermoon S1 (2bc5:0c06),
-the CR-Scan Otter (2bc5:06da) and the CR-Scan Raptor (2bc5:06a8) have experimental
-profiles built from owners' survey reports, untested on the hardware and off by
-default (see USB.md); the Otter and Raptor have three cameras. With another Creality scanner
+the CR-Scan Otter (2bc5:06da), the CR-Scan Raptor (2bc5:06a8) and the CR-Scan Ferret SE
+(2bc5:069c) have experimental profiles built from owners' survey reports and off by
+default (see USB.md). Only the Ferret SE's has been tried on the hardware, by one
+owner. The Otter, Raptor and Ferret SE have three cameras. With another Creality scanner
 connected, USB launch stops with a message pointing to `creality.py survey`, a
 read-only report owners can share to help add support.
 Other scanners, firmware, GPU families, OpenCL stacks and app versions are not
