@@ -73,13 +73,13 @@ To uninstall, delete `~/.local/share/crealityscan-linux`,
 ## Other Creality scanners
 
 Only the **Creality Pika** is known to work so far. The **Sermoon S1**,
-**CR-Scan Otter** and **CR-Scan Raptor** have experimental support: if you have one, run
-`python3 scripts/creality.py experimental sermoon-s1` (or `... experimental otter`, `... experimental raptor`) once, start CrealityScan,
+**CR-Scan Otter**, **CR-Scan Raptor** and **CR-Scan Ferret SE** have experimental support: if you have one, run
+`python3 scripts/creality.py experimental sermoon-s1` (or `... experimental otter`, `... experimental raptor`, `... experimental ferret`) once, start CrealityScan,
 then run `python3 scripts/creality.py logs` and attach the zip file it saves to
 your hardware report, whether or not scanning worked (see [USB.md](docs/USB.md)).
 With another scanner connected the app stops with a message saying so.
-CrealityScan itself supports other Creality scanners (such as the Raptor and
-Ferret families), and they may be possible to add. If you have one:
+CrealityScan itself supports other Creality scanners (such as other
+Raptor and Ferret models), and they may be possible to add. If you have one:
 
 1. Connect it by USB and run `python3 scripts/creality.py survey` in the
    project folder. It describes how the scanner connects (USB IDs, camera

@@ -10,3 +10,6 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2bc5", ATTRS{idProduct}=="06da", TAG+="ua
 # Creality CR-Scan Raptor (experimental support).
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2bc5", ATTR{idProduct}=="06a8", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2bc5", ATTRS{idProduct}=="06a8", TAG+="uaccess"
+# Creality CR-Scan Ferret / Ferret SE (experimental support).
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2bc5", ATTR{idProduct}=="069c", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2bc5", ATTRS{idProduct}=="069c", TAG+="uaccess"

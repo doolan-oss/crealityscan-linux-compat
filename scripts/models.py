@@ -88,6 +88,15 @@ MODELS = {m.key: m for m in (
           (RAPTOR_IR_LEFT, RAPTOR_IR_RIGHT, decoded(RAPTOR_COLOUR)),
           experimental=True, note='untested: no Raptor owner has reported a scan yet',
           units_per_camera=True),
+    # From a survey of a Ferret SE, whose USB product name is just "CR-Scan Ferret":
+    # the Otter's cameras, formats and extension units; unit 12 lists no controls.
+    Model('ferret', 'Creality CR-Scan Ferret', 'CR-Scan Ferret', '069c',
+          ((4, PIKA_XU_GUID), (8, ORBB_1_GUID), (12, ORBB_2_GUID)), (
+              OTTER_MONO, OTTER_MONO,
+              decoded((*(('YUYV', w, h, OTTER_RATES) for w, h in OTTER_COLOUR_SIZES),
+                       *(('MJPG', w, h, OTTER_RATES) for w, h in OTTER_COLOUR_SIZES)))),
+          experimental=True, note='one Ferret SE owner has scanned with it; see docs/USB.md',
+          units_per_camera=True, needs_metadata=False),
 )}
 BY_PID = {m.pid: m for m in MODELS.values()}
 
