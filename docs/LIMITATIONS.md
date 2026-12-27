@@ -46,18 +46,22 @@ may open in the install folder first, so choose Documents. Importing a model
 needs it copied into the exports folder. Wi-Fi requires the user's existing
 network setup and shares host networking; see [SECURITY.md](../SECURITY.md) for
 this weaker boundary. USB mode deliberately has no network, so vendor
-cloud/login/update services may log expected failures.
+cloud/login/update services may log expected failures, and importing a project
+from a phone shows no QR code: the app has no address to put in it. Wi-Fi mode
+gives the app a network, but phone import with it is untested.
 
 The default desktop display shares your X server with other X11 apps; the
 optional isolated display (xwayland-satellite) needs XWayland 23.1+ and is not
 packaged by Ubuntu, so Ubuntu 22.04 cannot use it. Window behavior has been
-checked only on KDE Plasma (Wayland) on CachyOS; GNOME/Ubuntu is untested.
-The app draws its own title bar, so the launcher turns off the window manager's for
-`CrealityScan.exe` (Wine's `Decorated` setting, once per install); with both, clicks
-landed a title bar's height too low on KDE. Un-maximised, the window can start larger
-than the screen. Unity pauses startup while its window lacks focus; a window that opens in the
+checked only on KDE Plasma (Wayland), on CachyOS and Kubuntu; GNOME is untested.
+Unity pauses startup while its window lacks focus; a window that opens in the
 background waits until clicked. Live scanning, export and the post-export folder
 window have not yet been retested on either display mode.
+
+The app draws its own title bar, so the launcher turns off the window manager's
+for `CrealityScan.exe` (Wine's `Decorated` setting, once per install). With both,
+clicks landed a title bar's height too low on KDE. Un-maximised, the window can
+start larger than the screen.
 
 No scanner performance test, live preview, acquisition, tracking quality, mesh
 accuracy or export can be established by synthetic camera/OpenCL/GUI smoke tests.
