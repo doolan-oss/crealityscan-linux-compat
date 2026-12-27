@@ -447,5 +447,11 @@ scanner connected.
   afterwards, and the projects backup was identical. 4.3.5 listed the project and
   opened it, and kept the app settings. Pointing `data_dir` back at the old
   install started 4.3.3 with the project still listed.
+- Pointer alignment: from the second launch on, KWin (1.6 scale) added a 44-pixel
+  title bar to the app's borderless window. Wine still placed the client area at the
+  top of the screen (client `(0,0)-(2560,1514)`, visible `(0,44)-(2560,1514)`), so
+  the app saw the pointer 44 pixels below where it was. 4.3.3's logs show the same
+  1470/1514-pixel resize. With `Decorated=N` for the app, set by `run-wine.sh`, the
+  window, client and visible areas match and small buttons respond where drawn.
 - Not tested: live USB scanning with 4.3.5, and whether the blue-laser OpenCL fix
   still matches its kernel.

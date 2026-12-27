@@ -52,7 +52,10 @@ The default desktop display shares your X server with other X11 apps; the
 optional isolated display (xwayland-satellite) needs XWayland 23.1+ and is not
 packaged by Ubuntu, so Ubuntu 22.04 cannot use it. Window behavior has been
 checked only on KDE Plasma (Wayland) on CachyOS; GNOME/Ubuntu is untested.
-Unity pauses startup while its window lacks focus; a window that opens in the
+The app draws its own title bar, so the launcher turns off the window manager's for
+`CrealityScan.exe` (Wine's `Decorated` setting, once per install); with both, clicks
+landed a title bar's height too low on KDE. Un-maximised, the window can start larger
+than the screen. Unity pauses startup while its window lacks focus; a window that opens in the
 background waits until clicked. Live scanning, export and the post-export folder
 window have not yet been retested on either display mode.
 
