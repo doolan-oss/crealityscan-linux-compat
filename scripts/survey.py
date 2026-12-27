@@ -126,6 +126,11 @@ def report(root=Path('/sys/bus/usb/devices'), v4l=Path('/sys/class/video4linux')
     return '\n'.join(out)
 
 
+def pika_attached(root=Path('/sys/bus/usb/devices')):
+    """True when a Pika is on the USB bus, whether or not Linux has set up its cameras."""
+    return any(read(d/'idVendor') == ORBBEC_VID and read(d/'idProduct') == '0c0b' for d in scanners(root))
+
+
 def other_scanners(root=Path('/sys/bus/usb/devices')):
     """Connected Orbbec-made devices that are not the Pika (2bc5:0c0b)."""
     return [f'{read(d/"product") or "unknown scanner"} (USB {read(d/"idVendor")}:{read(d/"idProduct")})'

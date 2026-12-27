@@ -5,21 +5,32 @@ from common import ROOT
 sys.path.insert(0,str(ROOT/'tools/pika-recorder'))
 from device import discover
 
+class NoScanner(RuntimeError):
+    """No usable Pika is connected. Not a fault: the app can open without one."""
+
+def find(c):
+    """The one Pika to use. NoScanner if none is connected; other errors mean one is, but cannot be used."""
+    connected=discover()
+    ds=[d for d in connected if not c.get('scanner_serial') or d['serial']==c['scanner_serial']]
+    if len(ds)>1:raise RuntimeError('More than one Pika is connected; set scanner_serial in the config to choose one')
+    if ds:return ds[0]
+    if connected:raise NoScanner('The connected Pika is not the one scanner_serial in the config selects.')
+    from survey import other_scanners,pika_attached
+    if pika_attached():raise RuntimeError('The Pika is connected, but its cameras are not available yet. Wait a few seconds '
+                                          'or replug it, then try again; see docs/USB.md if this continues.')
+    others=other_scanners()
+    if others:raise NoScanner(f'Found {", ".join(others)}, but only the Creality Pika is supported over USB so far. '
+                              'Run "python3 scripts/creality.py survey" and share its output in a hardware report so support can be looked into.')
+    raise NoScanner('No Creality Pika found over USB.')
+
 def prepare(c):
+    d=find(c)
     lockroot=Path(c['scanner_lock_root']).expanduser().resolve() if c.get('scanner_lock_root') else c['data_dir']
     lock=(lockroot/'.creality-usb-bridge-test.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     # Also catch legacy launchers whose lock is in a different checkout.
     process=subprocess.run(['pgrep','-x','CrealityScan.ex'],capture_output=True)
     if process.returncode!=1:raise RuntimeError('Close other CrealityScan sessions before opening the scanner')
-    ds=[d for d in discover()if not c.get('scanner_serial') or d['serial']==c['scanner_serial']]
-    if not ds:
-        from survey import other_scanners
-        others=other_scanners()
-        if others:raise RuntimeError(f'Found {", ".join(others)}, but only the Creality Pika is supported over USB so far. '
-                                     'Run "python3 scripts/creality.py survey" and share its output in a hardware report so support can be looked into.')
-        raise RuntimeError('No Creality Pika found over USB. Connect it and try again; see docs/USB.md if it is connected.')
-    if len(ds)>1:raise RuntimeError('More than one Pika is connected; set scanner_serial in the config to choose one')
-    d=ds[0];nodes=d['nodes'];parent=Path(d['usb_path']);serial=d['serial']
+    nodes=d['nodes'];parent=Path(d['usb_path']);serial=d['serial']
     if not re.fullmatch('[A-Za-z0-9_-]{1,64}',serial):raise RuntimeError('Unexpected serial syntax')
     required=[nodes[k]for k in ('0:0','0:1','2:0','2:1')]
     owners=subprocess.run(['fuser',*required],capture_output=True)

@@ -69,6 +69,9 @@ def owned(c,create=False):
     try:f=stateio.open_file(lockpath,'xb')
     except FileExistsError:f=stateio.open_file(lockpath)
     try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.close()
+        raise BlockingIOError('CrealityScan is already open, or another command is using this install. Close it and try again') from None
     except OSError:
         f.close()
         raise

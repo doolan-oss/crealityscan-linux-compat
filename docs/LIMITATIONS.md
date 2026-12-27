@@ -1,8 +1,10 @@
 # Compatibility and acceptance boundaries
 
-CrealityScan 4.3.3 (November 2026) installs, passes diagnostics and starts with
+CrealityScan 4.3.5 (December 2026) installs, passes diagnostics and starts with
 the unchanged bridge; live scanning with it is not yet reported, including
-whether the blue-laser OpenCL fix still matches its kernel (see VALIDATION.md).
+whether the blue-laser OpenCL fix still matches its kernel. A user reports
+scanning with 4.3.3 working, and its logs show that fix still matching (see
+VALIDATION.md).
 Known original setup: CrealityScan 4.3.2, SDK 3.5.3.260921, Pika firmware 1.1.1,
 CachyOS x86-64, RX 6800 XT, ROCm OpenCL, standalone Wine 11 with Proton 11.0's
 DXVK, XWayland. The pinned official DXVK 3.1.1 with CI-built helpers has since
@@ -13,7 +15,7 @@ on Ubuntu 24.04 and need glibc 2.39 or newer; GPU detection in setup picks one G
 setup and diagnostics with NVIDIA device access and PRIME offload; scanning on
 NVIDIA is not yet reported, and the RX 6800 XT allocation fix does not apply.
 USB support covers only the Pika (USB ID 2bc5:0c0b). With another Creality
-scanner connected, USB launch stops with a message pointing to
+scanner connected, USB launch opens the app without it and points to
 `creality.py survey`, a read-only report owners can share to help add support.
 Other scanners, firmware, GPU families, OpenCL stacks and app versions are not
 validated by making configuration portable. The allocation change remains
