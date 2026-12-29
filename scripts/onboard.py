@@ -12,6 +12,7 @@ from common import LOCK, ROOT, digest, load, owned, release, versions
 from exports import default_dir
 import fetch
 import gpuinfo
+import update
 
 UDEV_RULE = ROOT/'config/70-creality-pika.rules'
 RULE_FOLDERS = (Path('/etc/udev/rules.d'), Path('/run/udev/rules.d'), Path('/usr/lib/udev/rules.d'), Path('/lib/udev/rules.d'))
@@ -150,11 +151,8 @@ def write_config(path, gpu_name, installer):
     print('Created', path, flush=True)
 
 
-def prepare(config, installer=None, gpu_name=None):
-    """Return a loaded config, creating it (and downloading pinned inputs) if needed."""
-    if Path(config).exists():
-        print('Using existing config', config, flush=True)
-        return load(config)
+def choose_installer(installer=None):
+    """(path, pinned release) of the given installer, or of the newest supported one in Downloads."""
     installer = Path(installer).expanduser().resolve() if installer else find_installer()
     if not installer:
         others = installer_candidates()
@@ -167,6 +165,17 @@ def prepare(config, installer=None, gpu_name=None):
     pinned = release(installer)
     if not pinned:
         raise RuntimeError(f'{installer} is not a tested CrealityScan installer ({versions()})')
+    return installer, pinned
+
+
+def prepare(config, installer=None, gpu_name=None):
+    """Return a loaded config, creating it (and downloading pinned inputs) if needed."""
+    if Path(config).exists():
+        print('Using existing config', config, flush=True)
+        c = load(config)
+        suggest_update(c)
+        return c
+    installer, pinned = choose_installer(installer)
     gpu_name = gpu_name or detect_gpu()
     if not gpu_name:
         raise RuntimeError('No OpenCL GPU found. Install your GPU OpenCL driver (docs/SETUP.md), '
@@ -174,6 +183,14 @@ def prepare(config, installer=None, gpu_name=None):
     print('GPU:', gpu_name, f'| CrealityScan {pinned["version"]} installer:', installer, flush=True)
     write_config(config, gpu_name, installer)
     return load(config)
+
+
+def suggest_update(c):
+    """Setup keeps an existing install as it is; say so when a newer installer is in Downloads."""
+    old, found = update.installed_release(c), find_installer()
+    if old and found and update.newer(release(found), old):
+        print(f'CrealityScan {old["version"]} is installed and {found.name} is in Downloads. To move to it, keeping your\n'
+              'scans and settings, run: python3 scripts/creality.py update', flush=True)
 
 
 def set_aside_incomplete(c):
@@ -255,4 +272,4 @@ def finish(config):
               f'replug it:\n  {access_command()}', flush=True)
     if not h264_decoder_installed():
         print('\n' + H264_HINT, flush=True)
-    print('\nDone. Open "CrealityScan" from your app menu with the scanner connected.', flush=True)
+    print('\nDone. Open "CrealityScan" from your app menu. To scan, connect the scanner first.', flush=True)

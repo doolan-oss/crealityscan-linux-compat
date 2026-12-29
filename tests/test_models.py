@@ -108,6 +108,12 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual((OTTER.pid, OTTER.experimental, OTTER.units_per_camera, OTTER.needs_metadata), ('06da', True, True, False))
         self.assertEqual(models.camera_keys(OTTER), ['0:0', '0:1', '2:0', '2:1', '4:0', '4:1'])
 
+    def test_only_the_otter_lite_basic_replaces_colour_auto_exposure(self):
+        self.assertEqual({k for k, m in models.MODELS.items() if m.colour_auto_exposure}, {'otter-lite-basic'})
+        raw = fakesysfs.descriptors(0x0c09, None, per_camera=fakesysfs.OTTER_UNITS)
+        e = models.environment(models.MODELS['otter-lite-basic'], raw)
+        self.assertEqual(e['PIKA_COLOUR_AUTO_EXPOSURE'], '2')
+
     def test_raptor_profile_matches_the_reported_camera_formats_minus_broken_modes(self):
         listed = fakesysfs.formats_from_survey(fakesysfs.RAPTOR_SURVEY)
         for endpoint, node in enumerate(('/dev/video4', '/dev/video6', '/dev/video8')):
@@ -120,7 +126,7 @@ class ProfileTests(unittest.TestCase):
         for endpoint in (0, 1):
             self.assertIn(50, dict(((m[1], m[2]), m[3]) for m in RAPTOR.modes[endpoint])[(1920, 1200)])
         self.assertIn(('BGR3', 1280, 800, (60, 50, 30, 25, 20, 15, 10, 5)), RAPTOR.modes[2])
-        self.assertEqual((RAPTOR.pid, RAPTOR.experimental, RAPTOR.units_per_camera, RAPTOR.needs_metadata), ('06a8', True, True, True))
+        self.assertEqual((RAPTOR.pid, RAPTOR.experimental, RAPTOR.units_per_camera, RAPTOR.needs_metadata), ('06a8', True, True, False))
         self.assertEqual(models.BY_PID['06a8'], RAPTOR)
 
     def test_otter_cameras_each_get_their_own_extension_units(self):
@@ -391,7 +397,7 @@ class LaunchTests(unittest.TestCase):
         self.config['experimental_scanners'] = ['raptor']
         e, nodes = self.prepare(device, fakesysfs.formats_from_survey(fakesysfs.RAPTOR_SURVEY))
         self.assertEqual((e['PIKA_USB_PID'], e['PIKA_MODEL_NAME'], e['PIKA_CAMERAS']), ('06a8', 'CR-Scan Raptor', '3'))
-        self.assertNotIn('PIKA_METADATA_REQUIRED', e)  # every Raptor camera has a metadata node, as on the Pika
+        self.assertEqual(e['PIKA_METADATA_REQUIRED'], '0')  # missing timestamps are rebuilt, as on the Otter
         self.assertEqual([e[f'PIKA_NODE_{n}'] for n in range(3)], ['/dev/video4', '/dev/video6', '/dev/video8'])
         self.assertEqual([e[f'PIKA_METADATA_{n}'] for n in range(3)], ['/dev/video5', '/dev/video7', '/dev/video9'])
         self.assertEqual((e['PIKA_XU_0'], e['PIKA_XU_1'], e['PIKA_XU_2']), (f'4:{U4}:7', f'8:{U8}:3', f'12:{U12}:3'))
@@ -472,7 +478,7 @@ class LaunchTests(unittest.TestCase):
         for others, message in ((['Lizard (USB 2bc5:0abc)'], 'covers only the Creality Pika'), ([], 'No supported Creality scanner')):
             with self.subTest(others=others), patch.object(usb, 'V4L', self.root/'none'), \
                  patch('usb.subprocess.run', return_value=quiet), patch('survey.other_scanners', return_value=others), \
-                 self.assertRaisesRegex(RuntimeError, message):
+                 patch('survey.known_attached', return_value=[]), self.assertRaisesRegex(usb.NoScanner, message):
                 usb.prepare(self.config)
 
 

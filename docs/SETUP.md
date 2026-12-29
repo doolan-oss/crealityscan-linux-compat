@@ -11,13 +11,29 @@
    Without an H.264 decoder CrealityScan closes when it plays one, which happens
    on its first launch. Setup and `doctor` print the command if none is found.
 
+   The installer is 32-bit, so Wine also needs 32-bit X11 libraries (often
+   already present where Steam is installed). On Debian/Ubuntu:
+
+   ```sh
+   sudo dpkg --add-architecture i386 && sudo apt update
+   sudo apt install libx11-6:i386 libxext6:i386 libxcursor1:i386 libxi6:i386 \
+     libxfixes3:i386 libxcomposite1:i386 libxinerama1:i386 libxrender1:i386 \
+     libxrandr2:i386 libxxf86vm1:i386 libfontconfig1:i386
+   ```
+
+   Without them Wine's 32-bit display driver (`i386-unix/winex11.so`) cannot
+   load, explorer does not start and the installer's `installer.log` ends with
+   `System Error. Code: 120. Call not implemented.` (`CreateWindowExW` fails).
+   `wine.log` does not show the cause because setup runs Wine with
+   `WINEDEBUG=-all`.
+
    Your GPU also needs a working Vulkan driver and an OpenCL driver. The tested
    combination is an AMD RX 6800 XT with ROCm OpenCL (`rocm-opencl-runtime` on
    Arch). NVIDIA needs the proprietary driver with OpenCL; a user's NVIDIA T600
    laptop passed setup and diagnostics. Other GPUs and OpenCL drivers are
    untested (see LIMITATIONS.md).
-2. Download **CrealityScan 4.3.3 for Windows** (`CrealityScan_win_4.3.3.exe`)
-   from Creality into your Downloads folder. 4.3.2 is also accepted.
+2. Download **CrealityScan 4.3.5 for Windows** (`CrealityScan_win_4.3.5.exe`)
+   from Creality into your Downloads folder. 4.3.3 and 4.3.2 are also accepted.
 3. From this repository, run:
 
    ```sh
@@ -47,7 +63,7 @@ setup builds them from source, which needs the build packages below.
 
 The rest of this guide is the step-by-step recipe that `setup` automates, for
 custom locations or building from source. It pins the tested CrealityScan
-installers (4.3.3 and 4.3.2), Wine runner and DXVK release in `config/versions.lock.json` and rejects different
+installers (4.3.5, 4.3.3 and 4.3.2), Wine runner and DXVK release in `config/versions.lock.json` and rejects different
 hashes rather than applying version-specific shims to untested binaries.
 This is functional reproducibility from pinned inputs, not a claim of
 bit-identical compiler output across toolchains or support for every GPU or
@@ -70,7 +86,7 @@ system packages, drivers, udev rules or firewall rules.
 
 ## Obtain external inputs
 
-1. Obtain **CrealityScan_win_4.3.3.exe** (or 4.3.2) from Creality; the expected
+1. Obtain **CrealityScan_win_4.3.5.exe** (or 4.3.3, 4.3.2) from Creality; the expected
    SHA-256 of each supported release is in the lockfile. Keep the installer outside the repo. It contains the required x64
    app/SDK; no Windows display driver is installed by this integration.
 2. The standalone **Kron4ek Proton Experimental 11.0 amd64** Wine distribution and
@@ -92,7 +108,7 @@ retain their own licenses. No external binary is committed here.
 From the repository directory, substitute real absolute paths:
 
 ```sh
-python3 scripts/creality.py configure --runner '/absolute/path/to/wine-proton-exp-11.0-amd64' --installer '/absolute/path/to/CrealityScan_win_4.3.3.exe' --dxvk-dir '/absolute/path/to/dxvk/x86_64-windows' --data-dir '/absolute/path/to/NEW-crealityscan-data'
+python3 scripts/creality.py configure --runner '/absolute/path/to/wine-proton-exp-11.0-amd64' --installer '/absolute/path/to/CrealityScan_win_4.3.5.exe' --dxvk-dir '/absolute/path/to/dxvk/x86_64-windows' --data-dir '/absolute/path/to/NEW-crealityscan-data'
 ```
 
 This exclusively creates ignored `config.local.json`; it refuses overwrite.
@@ -141,6 +157,18 @@ other GPUs/ICDs work. `blue_laser_fix` and `device_memory_fix` are opt-in boolea
 in the local config, enabled by the tested recipe. Their prefix guard is provided
 by the launcher; no source recompilation is needed for a different checkout path.
 
+`opencl_vendor_fix` (optional, default `false`) is for AMD GPUs that use Mesa's
+Rusticl OpenCL driver instead of ROCm, such as integrated Radeon graphics. The
+scan SDK only accepts OpenCL platforms from known GPU vendors and Rusticl reports
+`Mesa/X.org`, so without it the SDK finds no GPU and scan preview fails with
+`OB_SCAN_ERROR_GRAPHICS_PROBLEM` (`dgg_init_gpu: -32` and `find 0 gpu devices` in
+the app's scan log). It changes only that platform's vendor string. Rusticl also
+needs `"RUSTICL_ENABLE": "radeonsi"` and, to hide Mesa's older Clover driver,
+`"OCL_ICD_VENDORS": "/etc/OpenCL/vendors/rusticl.icd"` in `environment`: the
+sandbox does not inherit `/etc/environment`. The helper, `opencl-vendor.so`, needs
+`helpers-v4` or newer. For an install made with older helpers, run `setup` again: it
+updates them and reinstalls the app, keeping your scans, project list and settings.
+
 ## Build and install
 
 ```sh
@@ -168,10 +196,36 @@ Rerunning install on a completed installation only checks integrity. A failed or
 interrupted install is preserved and refused on retry: inspect its logs and use
 a **different new data_dir**. Never restore an old prefix over later projects.
 Building changed code after installation also requires a new data directory for
-validation; no automatic upgrade overwrites an existing user's application.
+validation; nothing overwrites an existing user's application.
 `setup` handles this for you when a newer helper release is pinned: it fetches
 it, moves the earlier install aside to `data.previous-…` (nothing is deleted;
-remove it once the new install works) and installs afresh.
+remove it once the new install works), installs afresh and copies over the app's
+project list and settings.
+
+## Update to a newer CrealityScan
+
+```sh
+python3 scripts/creality.py update
+```
+
+Moves an existing setup to the newest supported installer in Downloads (or
+`--installer PATH`). The app must be closed. In order, it:
+
+1. installs the new version into a new folder beside the current `data_dir`
+   (`data-<version>`) and runs the diagnostics there;
+2. copies `Projects` to `<exports folder>-projects-before-<version>`. Both
+   versions share the real `Projects` folder, and a newer app may convert
+   projects, so this copy is the way back. It needs that much free space;
+   `--no-backup` skips it;
+3. copies the app's own data (project list, settings, gallery) from the old
+   install. Logs, crash reports and Unity's window settings are not copied;
+4. points `data_dir` and `installer` in the config at the new install.
+
+A failure before step 4 leaves the config, and so the menu entry, on the current
+install; fix the cause and run it again. The old install is never changed or
+removed. To go back, set `data_dir` in the config to its path. Models you saved
+inside the old install rather than in Documents are listed at the end; copy them
+out before deleting it.
 
 ## Validate without a scanner
 
@@ -202,6 +256,11 @@ serial, verifies access/ownership, and starts private helper processes. Besides
 the Pika, the Creality Sermoon S1, CR-Scan Otter, CR-Scan Raptor and CR-Scan Ferret SE have experimental support that is off by default
 (`experimental_scanners` in the config); see [USB.md](USB.md). Its
 network namespace is isolated, so it cannot silently fall back to Wi-Fi.
+With no usable scanner connected, USB mode opens the app without one and says so (a
+desktop notification when started from the menu). The scanner is only looked for
+at launch: to scan, close the app, connect the scanner and launch again. A supported
+scanner that is connected but cannot be used (missing permissions, busy, or two of them) still
+stops the launch with the reason.
 See [USB.md](USB.md) for permissions and cross-checkout locking.
 Wi-Fi mode shares the host network and exposes no scanner USB nodes. Connect
 your scanner network through your normal desktop network tools first; no adapter,
