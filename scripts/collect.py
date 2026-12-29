@@ -1,4 +1,4 @@
-"""Bundle the latest USB session's logs into one zip file for a bug report,
+"""Bundle the latest USB session's logs, and those of failed setup steps, into one zip file for a bug report,
 with scanner serial numbers, Wi-Fi names and passwords, and your home folder
 path replaced.
 The app can write to its logs, so links in them are never followed."""
@@ -55,6 +55,24 @@ def sessions(c):
             max(apps)[1] if apps else None)
 
 
+def failed_steps(c):
+    """The newest log folder of the installer and of each setup check, where that last run failed."""
+    newest = {}
+    for name, folder in entries(c['data_dir']/'logs'):
+        label = name.split('-', 3)[-1]
+        if folder and (label == 'install' or label.endswith('-probe.exe')):
+            newest[label] = c['data_dir']/'logs'/name  # entries are in time order
+    failed = []
+    for folder in newest.values():
+        try:
+            code = read_tail(folder/'exit-code.txt').strip()
+        except OSError:
+            code = 'none'  # interrupted before it finished
+        if code != '0':
+            failed.append(folder)
+    return failed
+
+
 def redact(texts, serials=()):
     found = set(serials)
     for text in texts.values():
@@ -72,10 +90,11 @@ def redact(texts, serials=()):
 
 def collect(c, serials=(), out_dir=None):
     launch, app = sessions(c)
-    if not launch and not app:
+    failed = failed_steps(c)
+    if not launch and not app and not failed:
         raise RuntimeError('No logs found yet. Start CrealityScan with the scanner connected first.')
     texts = {}
-    for label, folder in (('launch', launch), ('app', app)):
+    for label, folder in (('launch', launch), ('app', app), *(('failed', f) for f in failed)):
         if folder:
             for name, is_dir in entries(folder):
                 if not is_dir:

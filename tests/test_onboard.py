@@ -271,21 +271,19 @@ class NvidiaTests(unittest.TestCase):
         return drm
 
     def test_prime_offload_only_for_hybrid_nvidia(self):
-        self.assertTrue(onboard.other_gpu_present(self.drm('0x10de', '0x8086')))
-        self.assertFalse(onboard.other_gpu_present(self.drm('0x10de')))
-        installer = self.root/'setup.exe'; installer.write_bytes(b'x')
+        self.assertTrue(common.other_gpu_present(self.drm('0x10de', '0x8086')))
+        self.assertFalse(common.other_gpu_present(self.drm('0x10de')))
+        c = {'prefix': self.root, 'blue_laser_fix': False, 'device_memory_fix': False}
         for gpu, hybrid, expected in (('NVIDIA T600 Laptop GPU', True, '1'), ('NVIDIA T600 Laptop GPU', False, None),
                                       ('AMD Radeon RX 6800 XT', True, None)):
-            with self.subTest(gpu=gpu, hybrid=hybrid):
-                config = self.root/f'{gpu}-{hybrid}.json'
-                with patch('onboard.fetch.runner', return_value=self.root/'runner'), \
-                     patch('onboard.fetch.dxvk', return_value=self.root/'dxvk'), \
-                     patch('onboard.other_gpu_present', return_value=hybrid), \
-                     patch.dict(os.environ, {'XDG_DATA_HOME': str(self.root/'share')}):
-                    onboard.write_config(config, gpu, installer)
-                env = json.loads(config.read_text())['environment']
+            with self.subTest(gpu=gpu, hybrid=hybrid), patch('common.other_gpu_present', return_value=hybrid):
+                # Worked out at launch, so a config from before a graphics mode change still works.
+                env = common.environment({**c, 'gpu_name': gpu}, self.root)
                 self.assertEqual(env.get('__NV_PRIME_RENDER_OFFLOAD'), expected)
-                self.assertTrue(set(env) <= common.ENV_KEYS)
+                self.assertEqual(env.get('__GLX_VENDOR_LIBRARY_NAME'), expected and 'nvidia')
+                own = {'__NV_PRIME_RENDER_OFFLOAD': '0'}
+                self.assertEqual(common.environment({**c, 'gpu_name': gpu, 'environment': own}, self.root)
+                                 ['__NV_PRIME_RENDER_OFFLOAD'], '0')
 
 
 class RerunTests(unittest.TestCase):
