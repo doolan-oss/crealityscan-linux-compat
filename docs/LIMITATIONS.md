@@ -55,6 +55,13 @@ cloud/login/update services may log expected failures, and importing a project
 from a phone shows no QR code: the app has no address to put in it. Wi-Fi mode
 gives the app a network, but phone import with it is untested.
 
+Calibration downloads the calibration board's data by serial number. For that,
+set `allow_host_network: true` in the config and run one session with
+`python3 scripts/creality.py launch --mode usb --network`, then return to the menu
+entry (no network). **Decline any firmware update it offers:** with a network the
+app also downloads scanner firmware by itself, and installing firmware through this
+setup is untested (see [SECURITY.md](../SECURITY.md)).
+
 The default desktop display shares your X server with other X11 apps; the
 optional isolated display (xwayland-satellite) needs XWayland 23.1+ and is not
 packaged by Ubuntu, so Ubuntu 22.04 cannot use it. Window behavior has been
