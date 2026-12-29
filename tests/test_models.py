@@ -453,7 +453,7 @@ class LaunchTests(unittest.TestCase):
         for others, message in ((['Lizard (USB 2bc5:0abc)'], 'covers only the Creality Pika'), ([], 'No supported Creality scanner')):
             with self.subTest(others=others), patch.object(usb, 'V4L', self.root/'none'), \
                  patch('usb.subprocess.run', return_value=quiet), patch('survey.other_scanners', return_value=others), \
-                 self.assertRaisesRegex(RuntimeError, message):
+                 patch('survey.known_attached', return_value=[]), self.assertRaisesRegex(usb.NoScanner, message):
                 usb.prepare(self.config)
 
 

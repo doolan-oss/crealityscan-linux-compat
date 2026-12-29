@@ -96,6 +96,8 @@ or install camera/kernel drivers. Diagnose access separately from camera support
 
 USB launch creates private PID/network/tmp namespaces. Only this scanner's
 verified camera/metadata/HID nodes plus the selected graphics devices are exposed.
+With no Pika connected, no scanner node is exposed, no helper is started and the
+bridge's camera backend stays disabled; the app opens without a scanner.
 The private helper endpoints use a per-launch random token. Synthetic diagnostics
 expose none of those hardware nodes and use a clearly synthetic identity.
 

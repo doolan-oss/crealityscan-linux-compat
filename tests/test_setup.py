@@ -31,7 +31,7 @@ class SetupTests(unittest.TestCase):
             c=load(self.config(d));c['data_dir'].mkdir();(c['data_dir']/'user-project').write_text('keep')
             with self.assertRaisesRegex(RuntimeError,'unowned'):owned(c,True)
             (c['data_dir']/'user-project').unlink();lock=owned(c,True)
-            with self.assertRaises(BlockingIOError):owned(c)
+            with self.assertRaisesRegex(BlockingIOError,'already open'):owned(c)
             lock.close();owned(c).close()
     def test_prefix_symlink_refused_and_changed_hash_rejected(self):
         with tempfile.TemporaryDirectory()as d:

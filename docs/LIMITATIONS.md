@@ -1,8 +1,10 @@
 # Compatibility and acceptance boundaries
 
-CrealityScan 4.3.3 (November 2026) installs, passes diagnostics and starts with
+CrealityScan 4.3.5 (December 2026) installs, passes diagnostics and starts with
 the unchanged bridge; live scanning with it is not yet reported, including
-whether the blue-laser OpenCL fix still matches its kernel (see VALIDATION.md).
+whether the blue-laser OpenCL fix still matches its kernel. A user reports
+scanning with 4.3.3 working, and its logs show that fix still matching (see
+VALIDATION.md).
 Known original setup: CrealityScan 4.3.2, SDK 3.5.3.260921, Pika firmware 1.1.1,
 CachyOS x86-64, RX 6800 XT, ROCm OpenCL, standalone Wine 11 with Proton 11.0's
 DXVK, XWayland. The pinned official DXVK 3.1.1 with CI-built helpers has since
@@ -15,9 +17,9 @@ NVIDIA is not yet reported, and the RX 6800 XT allocation fix does not apply.
 USB support covers the Pika (USB ID 2bc5:0c0b). The Sermoon S1 (2bc5:0c06),
 the CR-Scan Otter (2bc5:06da) and the CR-Scan Raptor (2bc5:06a8) have experimental
 profiles built from owners' survey reports, untested on the hardware and off by
-default (see USB.md); the Otter and Raptor have three cameras. With another Creality scanner
-connected, USB launch stops with a message pointing to `creality.py survey`, a
-read-only report owners can share to help add support.
+default (see USB.md); the Otter and Raptor have three cameras. With another
+Creality scanner connected, USB launch opens the app without it and points to
+`creality.py survey`, a read-only report owners can share to help add support.
 Other scanners, firmware, GPU families, OpenCL stacks and app versions are not
 validated by making configuration portable. The allocation change remains
 restricted to AMD gfx1030/RX 6800 XT contexts. Other hardware requires new evidence.
@@ -47,15 +49,22 @@ may open in the install folder first, so choose Documents. Importing a model
 needs it copied into the exports folder. Wi-Fi requires the user's existing
 network setup and shares host networking; see [SECURITY.md](../SECURITY.md) for
 this weaker boundary. USB mode deliberately has no network, so vendor
-cloud/login/update services may log expected failures.
+cloud/login/update services may log expected failures, and importing a project
+from a phone shows no QR code: the app has no address to put in it. Wi-Fi mode
+gives the app a network, but phone import with it is untested.
 
 The default desktop display shares your X server with other X11 apps; the
 optional isolated display (xwayland-satellite) needs XWayland 23.1+ and is not
 packaged by Ubuntu, so Ubuntu 22.04 cannot use it. Window behavior has been
-checked only on KDE Plasma (Wayland) on CachyOS; GNOME/Ubuntu is untested.
+checked only on KDE Plasma (Wayland), on CachyOS and Kubuntu; GNOME is untested.
 Unity pauses startup while its window lacks focus; a window that opens in the
 background waits until clicked. Live scanning, export and the post-export folder
 window have not yet been retested on either display mode.
+
+The app draws its own title bar, so the launcher turns off the window manager's
+for `CrealityScan.exe` (Wine's `Decorated` setting, once per install). With both,
+clicks landed a title bar's height too low on KDE. Un-maximised, the window can
+start larger than the screen.
 
 No scanner performance test, live preview, acquisition, tracking quality, mesh
 accuracy or export can be established by synthetic camera/OpenCL/GUI smoke tests.

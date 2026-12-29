@@ -164,6 +164,14 @@ class SecurityTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'opt in'):
             common.sandbox(c,Path('/log'),{},gpu=False,network=True)
 
+    def test_ipc_namespace_shared_only_with_a_display(self):
+        # The X server must resolve Wine's shared memory IDs in the same namespace.
+        from types import SimpleNamespace
+        c={'runner':Path('/runner'),'data_dir':Path('/state'),'prefix':Path('/state/prefix')}
+        self.assertIn('--unshare-ipc',common.sandbox(c,Path('/log'),{},gpu=False))
+        screen=SimpleNamespace(socket=Path('/tmp/.X11-unix/X0'),name=':0',xauthority=None)
+        self.assertNotIn('--unshare-ipc',common.sandbox(c,Path('/log'),{},gpu=False,display=screen))
+
     def test_wine_returns_sandbox_exit_code(self):
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as tmp:
