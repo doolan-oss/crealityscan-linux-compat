@@ -1,13 +1,15 @@
 """Scanner survey and launch messages, using a fake sysfs tree."""
+import contextlib
+import io
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import DEFAULT, Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'scripts'), str(ROOT/'tools/pika-recorder')]
+import creality
 import survey
 import usb
 
@@ -49,16 +51,67 @@ class SurveyTests(unittest.TestCase):
         self.assertEqual(survey.other_scanners(self.root), ['Sermoon S1 (USB 2bc5:0abc)'])
         self.assertIn('No Creality', survey.report(Path(tempfile.mkdtemp()), self.root, self.root))
 
-    def test_launch_explains_unsupported_scanner(self):
-        c = {'data_dir': self.root.parent}
-        quiet = SimpleNamespace(returncode=1)
-        for others, message in ((['Sermoon S1 (USB 2bc5:0abc)'], 'only the Creality Pika is supported over USB'),
-                                ([], 'No Creality Pika found')):
-            with self.subTest(others=others), patch('usb.discover', return_value=[]), \
-                 patch('usb.subprocess.run', return_value=quiet), \
-                 patch('survey.other_scanners', return_value=others), \
-                 self.assertRaisesRegex(RuntimeError, message):
-                usb.prepare(c)
+    def test_pika_attached(self):
+        self.assertTrue(survey.pika_attached(self.root))
+        self.assertFalse(survey.pika_attached(Path(tempfile.mkdtemp())))
+
+
+class NoScannerTests(unittest.TestCase):
+    """USB launch opens the app without a scanner only when no usable Pika is connected."""
+    PIKA = {'serial': 'A1', 'usb_path': '/none', 'nodes': {}}
+
+    def find(self, found, attached=False, others=(), serial=None):
+        with patch('usb.discover', return_value=found), \
+             patch('survey.pika_attached', return_value=attached), \
+             patch('survey.other_scanners', return_value=list(others)):
+            return usb.find({'scanner_serial': serial})
+
+    def test_no_usable_pika(self):
+        for kwargs, message in (({'found': []}, 'No Creality Pika found'),
+                                ({'found': [], 'others': ['Sermoon S1 (USB 2bc5:0abc)']},
+                                 'only the Creality Pika is supported over USB'),
+                                ({'found': [self.PIKA], 'serial': 'B2'}, 'scanner_serial')):
+            with self.subTest(message=message), self.assertRaisesRegex(usb.NoScanner, message):
+                self.find(**kwargs)
+
+    def test_connected_pika_problems_still_stop_the_launch(self):
+        other = dict(self.PIKA, serial='B2')
+        for kwargs, message in (({'found': [], 'attached': True}, 'cameras are not available'),
+                                ({'found': [self.PIKA, other]}, 'More than one Pika')):
+            with self.subTest(message=message), self.assertRaisesRegex(RuntimeError, message) as caught:
+                self.find(**kwargs)
+            self.assertNotIsInstance(caught.exception, usb.NoScanner)
+
+    def test_picks_the_pika(self):
+        other = dict(self.PIKA, serial='B2')
+        self.assertIs(self.find([self.PIKA]), self.PIKA)
+        self.assertIs(self.find([self.PIKA, other], serial='B2'), other)
+
+    def launch(self, prepare):
+        c = {'data_dir': Path('/none'), 'prefix': Path('/none/prefix')}
+        with patch.multiple(creality, dependencies=DEFAULT, owned=DEFAULT, verify_install=DEFAULT, prepare_exports=DEFAULT,
+                            logdir=DEFAULT, wine=DEFAULT, notify=DEFAULT) as mocks, patch('usb.prepare', prepare), \
+             contextlib.redirect_stdout(io.StringIO()):
+            mocks['logdir'].return_value = Path('/none/logs'); mocks['wine'].return_value = 0
+            creality.launch(c, 'usb')
+        return mocks
+
+    def test_launch_without_scanner_exposes_no_devices_or_network(self):
+        mocks = self.launch(Mock(side_effect=usb.NoScanner('No Creality Pika found over USB.')))
+        kwargs = mocks['wine'].call_args.kwargs
+        self.assertEqual((kwargs['extra'], kwargs['devices'], kwargs['network']), ({}, [], False))
+        self.assertNotIn('backend', kwargs)  # wine() defaults to the disabled camera backend
+        self.assertIn('Opening without a scanner', mocks['notify'].call_args.args[0])
+
+    def test_launch_with_scanner_passes_it_through(self):
+        mocks = self.launch(Mock(return_value=({'PIKA_CAMERA_BACKEND': 'v4l2'}, ['/dev/video9'], None)))
+        kwargs = mocks['wine'].call_args.kwargs
+        self.assertEqual((kwargs['extra'], kwargs['devices']), ({'PIKA_CAMERA_BACKEND': 'v4l2'}, ['/dev/video9']))
+        mocks['notify'].assert_not_called()
+
+    def test_launch_stops_when_the_connected_scanner_is_unusable(self):
+        with self.assertRaisesRegex(RuntimeError, 'permissions'):
+            self.launch(Mock(side_effect=RuntimeError('Missing camera/HID permissions')))
 
 
 if __name__ == '__main__':

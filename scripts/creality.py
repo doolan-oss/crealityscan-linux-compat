@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""CrealityScan 4.3.2 on Linux: setup and launcher, confined to an owned prefix."""
+"""CrealityScan (versions pinned in config/versions.lock.json) on Linux: setup and launcher, confined to an owned prefix."""
 import argparse,datetime,json,os,shutil,subprocess,sys
 from contextlib import nullcontext
 from integrity import installation_path, save_installation, verify_installation
 import stateio
 from pathlib import Path
-from common import ROOT,RUNTIME_ROOT,LOCK,load,dependencies,digest,expect,owned,environment,sandbox,winpath
+from common import ROOT,RUNTIME_ROOT,LOCK,load,dependencies,digest,expect,owned,environment,sandbox,winpath,release
 from display import open_display
 from exports import default_dir,link_folders
 from build import build
 import fetch
 import onboard
+import update
 
 def logdir(c,label):
     logs=c['data_dir']/'logs'
@@ -24,6 +25,9 @@ def verify_build():
     return hashes
 
 def wine(c,log,args,*,backend='disabled',extra=None,gpu=True,display=True,network=False,devices=(),seconds=90,workdir=None,exports=False):
+    if c.get('opencl_vendor_fix') and not (ROOT/'build/opencl-vendor.so').is_file():
+        raise RuntimeError('opencl_vendor_fix needs newer helper programs than those in build/. Delete the build folder, '
+                           'set a new data_dir in the config and run "python3 scripts/creality.py setup"; your scans are kept.')
     e=environment(c,log,backend);e.update({'CREALITY_RUNNER':str(c['runner']),'CREALITY_SOURCE':str(RUNTIME_ROOT),
           'CREALITY_WORKDIR':str(workdir or c['prefix']),'CREALITY_SECONDS':str(seconds)})
     if extra:e.update(extra)
@@ -51,13 +55,14 @@ def install(c):
     if installed.exists():
         verify_install(c);print('Already installed; verified without changing the prefix.');return
     if prefix.exists()and any(prefix.iterdir()):raise RuntimeError('Incomplete/populated prefix: preserved. Choose a NEW data_dir to retry; never reset it automatically.')
+    pinned=release(c['installer'])
     prefix.mkdir(exist_ok=True);log=logdir(c,'install')
-    print('Installing into new prefix:',prefix,flush=True)
+    print(f'Installing CrealityScan {pinned["version"]} into new prefix:',prefix,flush=True)
     code=wine(c,log,[winpath(c['installer']),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',r'/DIR=C:\Program Files\CrealityScan','/LOG='+winpath(log/'installer.log')],
               extra={'LD_PRELOAD':'','WINEDLLOVERRIDES':'winemenubuilder.exe=d;opencl=b;mscoree,mshtml=d'},gpu=False,seconds=240)
     if code:raise RuntimeError('Installer failed; prefix/logs preserved')
     app=appdir(c);plugins=app/'CrealityScan_Data/Plugins/x86_64';sdk=plugins/'OrbbecSDK.dll'
-    expect(sdk,LOCK['sdk_sha256'])
+    expect(sdk,pinned['sdk_sha256'])
     if not (app/'CrealityScan.exe').is_file():raise RuntimeError('Installed executable missing')
     stateio.copy_file(sdk,plugins/'OrbbecSDK-stock.dll')
     sdklib=prefix/'drive_c/bridge-sdk';stateio.ensure_directory(sdklib);stateio.copy_file(sdk,sdklib/'OrbbecSDK.dll')
@@ -91,6 +96,45 @@ def prepare_exports(c):
     print('Exports and projects folder (the app\'s Documents):',c['exports_dir'],flush=True)
     if moved:print('Moved into it from the prefix:',', '.join(moved),flush=True)
     for folder in kept:print('Note: left in the prefix (name already used, other disk or unexpected link):',folder,flush=True)
+    return kept
+
+def update_app(config,installer=None,backup=True):
+    """Install a newer CrealityScan beside the current one, then switch the config to it."""
+    c=load(config)
+    with owned(c):move_to_newer(c,config,installer,backup)  # the lock keeps the app closed meanwhile
+
+def move_to_newer(c,config,installer,backup):
+    if not (appdir(c)/'CrealityScan.exe').is_file():raise RuntimeError(f'No finished install in {c["data_dir"]}; run setup instead')
+    old=update.installed_release(c)
+    installer,new=onboard.choose_installer(installer)
+    was=old['version'] if old else 'an unlisted version'
+    if not update.newer(new,old):
+        print(f'CrealityScan {was} is installed; the newest supported installer found is {new["version"]}. Nothing to update.');return
+    print(f'Updating CrealityScan from {was} to {new["version"]}. The current install is not changed.',flush=True)
+    if prepare_exports(c):
+        raise RuntimeError('Some projects or documents are still inside the current install (listed above). '
+                           'Move them into the exports folder first, so the new version can use them')
+    staged=update.staged_config(config,c,installer,new['version'])
+    try:
+        n=load(staged)
+        if update.in_use(n['prefix']):
+            raise RuntimeError(f'{n["data_dir"]} already holds a CrealityScan {new["version"]} install with its own project list. '
+                               'Set data_dir in the config to it, or move that folder away and run update again')
+        dependencies(n,installer=True);onboard.helpers(n,build);onboard.set_aside_incomplete(n)
+        install(n);diagnose(n)
+        saved=update.backup_projects(c['exports_dir'],new['version']) if backup else None
+        count=update.carry_over(c['prefix'],n['prefix'])
+        update.commit(staged,config)
+    finally:staged.unlink(missing_ok=True)
+    print(f'\nUpdated to CrealityScan {new["version"]}. Copied {count} files of app data (project list, settings, gallery).')
+    print('Projects and exports, shared by both versions:',c['exports_dir'])
+    if saved:print('Backup of your projects from before the update:',saved)
+    print(f'Previous install, unchanged: {c["data_dir"]}\n  To go back to it, set "data_dir" to that path in {config}.')
+    strays=update.stray_models(c['prefix'],n['prefix'])
+    if strays:
+        print('\nYou saved these models inside the previous install. Copy them out before deleting it:')
+        for p in strays:print(' ',p)
+    onboard.finish(config)
 
 def launch(c,mode,smoke=False,network=False):
     network=(network or mode=='wifi') and not smoke
@@ -99,8 +143,12 @@ def launch(c,mode,smoke=False,network=False):
     dependencies(c);lock=owned(c);verify_install(c);log=logdir(c,'smoke'if smoke else mode);prepare_exports(c)
     e={};nodes=[];scanner_lock=None
     if mode=='usb' and not smoke:
-        from usb import prepare
-        e,nodes,scanner_lock=prepare(c)
+        from usb import NoScanner,prepare
+        try:e,nodes,scanner_lock=prepare(c)
+        except NoScanner as reason:
+            # Same as smoke: camera backend disabled, no scanner nodes, no network.
+            message=f'{reason} Opening without a scanner. To scan, close CrealityScan, connect the Pika and open it again.'
+            print(message,flush=True);notify(message,'CrealityScan is opening without a scanner')
     if smoke:e['DXVK_HUD']='devinfo'
     code=wine(c,log,[winpath(appdir(c)/'CrealityScan.exe'),'-logFile',winpath(log/'Player.log')],
               extra=e,devices=nodes,network=network,seconds=35 if smoke else 0,workdir=appdir(c),exports=True)
@@ -115,7 +163,10 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--config',type=Path,default=ROOT/'config.local.json')
     sub=ap.add_subparsers(dest='command',required=True)
     p=sub.add_parser('setup',help='download pinned inputs, configure, install, check and add a menu entry')
-    p.add_argument('--installer',help='CrealityScan_win_4.3.2.exe (default: found in Downloads)');p.add_argument('--gpu-name',help='default: detected OpenCL GPU')
+    p.add_argument('--installer',help='CrealityScan_win_<version>.exe (default: found in Downloads)');p.add_argument('--gpu-name',help='default: detected OpenCL GPU')
+    p=sub.add_parser('update',help='move to a newer supported CrealityScan, keeping scans and settings')
+    p.add_argument('--installer',help='CrealityScan_win_<version>.exe (default: newest supported one in Downloads)')
+    p.add_argument('--no-backup',action='store_true',help='do not copy the Projects folder first')
     sub.add_parser('survey',help='describe connected Creality scanners for a hardware report (read-only)')
     p=sub.add_parser('fetch',help='download the pinned Wine runner and DXVK');p.add_argument('--dir',type=Path,default=onboard.data_home()/'crealityscan-linux/runtime')
     p=sub.add_parser('configure');p.add_argument('--runner',required=True);p.add_argument('--installer',required=True);p.add_argument('--dxvk-dir',required=True);p.add_argument('--data-dir',required=True)
@@ -132,6 +183,8 @@ def main():
         c=onboard.prepare(args.config,args.installer,args.gpu_name)
         dependencies(c,installer=True);onboard.helpers(c,build);onboard.set_aside_incomplete(c)
         install(c);diagnose(c);onboard.finish(args.config);return
+    if args.command=='update':
+        update_app(args.config,args.installer,not args.no_backup);return
     if args.command=='configure':
         c=json.loads((ROOT/'config/config.example.json').read_text())
         for key in ('runner','installer','dxvk_dir','data_dir'):c[key]=str(Path(getattr(args,key)).expanduser().resolve())
@@ -150,17 +203,19 @@ def main():
         print('Building from source:', 'missing '+', '.join(compilers) if compilers else 'compilers found')
         print('Runner:',subprocess.check_output([str(c['runner']/'bin/wine'),'--version'],text=True).strip())
         print('Data directory:',c['data_dir'])
-        print('Display:',c['display'],'| Exports folder:',c['exports_dir']);return
+        print('Display:',c['display'],'| Exports folder:',c['exports_dir'])
+        if not onboard.h264_decoder_installed():print(onboard.H264_HINT)
+        return
     if args.command=='build':build(c,args.portable)
     elif args.command=='install':install(c)
     elif args.command=='diagnose':diagnose(c)
     elif args.command=='smoke':launch(c,'usb',smoke=True)
     elif args.command=='launch':launch(c,args.mode,network=args.network)
 
-def notify(message):
-    # Menu launches have no terminal; show failures on the desktop instead.
+def notify(message,title='CrealityScan could not start'):
+    # Menu launches have no terminal; show messages on the desktop instead.
     if not sys.stderr.isatty() and shutil.which('notify-send'):
-        subprocess.run(['notify-send','--app-name=CrealityScan','--icon=scanner','CrealityScan could not start',message],check=False)
+        subprocess.run(['notify-send','--app-name=CrealityScan','--icon=scanner',title,message],check=False)
 
 if __name__=='__main__':
     try:main()

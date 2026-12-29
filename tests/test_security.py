@@ -169,8 +169,11 @@ class SecurityTests(unittest.TestCase):
         with patch('common.Path.exists',return_value=True),patch('common.Path.resolve',lambda p:p):
             offline=common.sandbox(c,Path('/log'),{},gpu=False)
             online=common.sandbox({**c,'allow_host_network':True},Path('/log'),{},gpu=False,network=True)
-        self.assertNotIn('/etc/ssl/certs',offline);self.assertIn('--unshare-net',offline)
-        self.assertIn('/etc/ssl/certs',online);self.assertNotIn('--unshare-net',online)
+        self.assertIn('--unshare-net',offline)
+        # The last two are where Arch and Fedora keep the files /etc/ssl/certs links to.
+        for folder in ('/etc/ssl/certs','/etc/ca-certificates/extracted','/etc/pki/ca-trust/extracted'):
+            self.assertNotIn(folder,offline);self.assertIn(folder,online)
+        self.assertNotIn('--unshare-net',online)
 
     def test_usb_network_launch_requires_opt_in(self):
         import creality
@@ -178,6 +181,14 @@ class SecurityTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'Network access requires explicit allow_host_network'):
                 creality.launch({'allow_host_network':False},'usb',network=True)
             deps.assert_not_called()
+
+    def test_ipc_namespace_shared_only_with_a_display(self):
+        # The X server must resolve Wine's shared memory IDs in the same namespace.
+        from types import SimpleNamespace
+        c={'runner':Path('/runner'),'data_dir':Path('/state'),'prefix':Path('/state/prefix')}
+        self.assertIn('--unshare-ipc',common.sandbox(c,Path('/log'),{},gpu=False))
+        screen=SimpleNamespace(socket=Path('/tmp/.X11-unix/X0'),name=':0',xauthority=None)
+        self.assertNotIn('--unshare-ipc',common.sandbox(c,Path('/log'),{},gpu=False,display=screen))
 
     def test_wine_returns_sandbox_exit_code(self):
         from types import SimpleNamespace

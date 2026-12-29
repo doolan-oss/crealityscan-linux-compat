@@ -48,6 +48,13 @@ The display is chosen by `display` in the local config:
   satellite process runs outside the sandbox with Wayland access and, as of
   0.8.3, bridges the clipboard and primary selection while the app has focus.
 
+While a display is attached, in either mode, the sandbox shares your System V IPC
+namespace: Wine draws windows through shared memory that the X server, outside the
+sandbox, has to find by ID. With a private namespace those IDs could match another
+program's memory, which crashed the app at startup. The app can therefore see, and
+attach where permissions allow, System V shared memory, semaphores and message queues
+of your other programs. POSIX shared memory (`/dev/shm`) stays private.
+
 There is no automatic fallback between modes; a missing display or
 xwayland-satellite fails the launch.
 
@@ -63,7 +70,12 @@ isolation.
 `launch --mode usb --network` (same `allow_host_network: true` opt-in) gives a
 USB session this same host network, for example once to download calibration
 board data; the scanner is still passed through. Network sessions also see the
-host's public CA certificates (`/etc/ssl/certs`) so HTTPS can be verified.
+host's public CA certificates (`/etc/ssl/certs` and the distribution folders it
+links to) so HTTPS can be verified.
+With a network the app also downloads scanner firmware from Creality on its own
+(seen with 4.3.2 for the Pika) and keeps it, so it can offer it in later offline
+sessions too. Whether newer versions always ask before installing it is unknown.
+Decline firmware updates here: flashing through this setup is untested.
 A separate network broker would require additional implementation and
 scanner validation. Nothing here authenticates the vendor SDK's Wi-Fi protocol.
 

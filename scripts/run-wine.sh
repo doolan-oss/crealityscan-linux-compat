@@ -29,6 +29,14 @@ if [[ ${PIKA_CAMERA_BACKEND:-disabled} == v4l2 ]]; then
     grep -q '^READY' "$PIKA_CAPTURE_OUTPUT/$name.log"
   done
 fi
+# The app draws its own title bar and counts that strip as its content. If the window
+# manager adds another one, the picture moves down but Wine's idea of it does not, so
+# clicks land a title bar's height too low. Set once per install; an existing key is kept.
+if [[ ${1:-} == *\\CrealityScan.exe ]] &&
+   ! grep -qsF '[Software\\Wine\\AppDefaults\\CrealityScan.exe\\X11 Driver]' "$WINEPREFIX/user.reg"; then
+  "$CREALITY_RUNNER/bin/wine" reg add 'HKCU\Software\Wine\AppDefaults\CrealityScan.exe\X11 Driver' /v Decorated /d N /f ||
+    echo 'Could not turn off window-manager title bars; the pointer may be offset' >&2
+fi
 if [[ ${CREALITY_SECONDS:-0} != 0 ]]; then
   timeout --kill-after=5s "$CREALITY_SECONDS" "$CREALITY_RUNNER/bin/wine" "$@"
 else

@@ -48,7 +48,13 @@ def dependencies(c,installer=False):
     accepted=[LOCK['dxvk'],*({n:h for n,h in a.items() if n.endswith('.dll')} for a in LOCK.get('dxvk_also_accepted',[]))]
     if not any(all((c['dxvk_dir']/n).is_file() and digest(c['dxvk_dir']/n)==h for n,h in a.items()) for a in accepted):
         raise RuntimeError(f'Unsupported or changed dependency: DXVK in {c["dxvk_dir"]}')
-    if installer:expect(c['installer'],LOCK['installer_sha256'])
+    if installer and not release(c['installer']):raise RuntimeError(f'Unsupported or changed dependency: {c["installer"]}')
+
+def versions():return ', '.join(r['version'] for r in LOCK['crealityscan'])
+def release(installer):
+    """The pinned CrealityScan release (version, installer and SDK hashes) this installer is, or None."""
+    h=digest(installer)
+    return next((r for r in LOCK['crealityscan'] if r['installer_sha256']==h),None)
 
 def owned(c,create=False):
     state=c['data_dir'];mark=state/'community-owner.json'
@@ -64,6 +70,9 @@ def owned(c,create=False):
     try:f=stateio.open_file(lockpath,'xb')
     except FileExistsError:f=stateio.open_file(lockpath)
     try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.close()
+        raise BlockingIOError('CrealityScan is already open, or another command is using this install. Close it and try again') from None
     except OSError:
         f.close()
         raise
@@ -94,10 +103,14 @@ def sandbox(c,log,e,*,display=None,gpu=True,network=False,devices=(),installer=F
     if network and not c.get('allow_host_network',False):
         raise RuntimeError('Wi-Fi shares host network services and abstract sockets. Read SECURITY.md and explicitly set allow_host_network=true to opt in.')
     # Empty mount namespace: no host home, /etc secrets, /run sockets or root bind.
-    cmd=['bwrap','--die-with-parent','--new-session','--unshare-pid','--unshare-ipc',
+    cmd=['bwrap','--die-with-parent','--new-session','--unshare-pid',
          '--unshare-uts','--unshare-net','--tmpfs','/',
          '--ro-bind','/usr','/usr','--dev','/dev','--proc','/proc',
          '--tmpfs','/tmp','--tmpfs','/run']
+    # Wine passes window images to the X server as System V shared memory IDs. The server
+    # runs outside the sandbox, so with a private IPC namespace the same number can be
+    # another program's memory there, and the app exits with X_ShmPutImage BadValue.
+    if not display:cmd.insert(1,'--unshare-ipc')
     for name in ('bin','sbin','lib','lib64'):
         p=Path('/')/name
         if p.is_symlink():cmd+=['--symlink',os.readlink(p),str(p)]
@@ -110,8 +123,9 @@ def sandbox(c,log,e,*,display=None,gpu=True,network=False,devices=(),installer=F
     if network:
         # Separate network namespace is deliberately replaced only for Wi-Fi.
         cmd.remove('--unshare-net')
-        # Public CA certificates: Wine verifies HTTPS against the host trust store.
-        for name in ('hosts','resolv.conf','ssl/certs'):
+        # Public CA certificates: Wine verifies HTTPS against the host trust store. On
+        # Arch and Fedora /etc/ssl/certs only links into the folders after it.
+        for name in ('hosts','resolv.conf','ssl/certs','ca-certificates/extracted','pki/ca-trust/extracted'):
             p=Path('/etc')/name
             if p.exists():cmd+=['--ro-bind',str(p.resolve()),str(p)]
     if gpu:

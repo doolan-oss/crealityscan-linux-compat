@@ -3,8 +3,13 @@
 ## Quick setup
 
 1. Install the runtime packages (no compilers needed):
-   - Arch/CachyOS: `sudo pacman -S --needed bubblewrap python psmisc procps-ng`
-   - Ubuntu 24.04: `sudo apt install bubblewrap python3 psmisc procps`
+   - Arch/CachyOS: `sudo pacman -S --needed bubblewrap python psmisc procps-ng gst-libav`
+   - Ubuntu 24.04 or newer: `sudo apt install bubblewrap python3 psmisc procps gstreamer1.0-libav`
+   - Fedora: also install `gstreamer1-plugin-openh264`
+
+   Wine plays the app's H.264 tutorial videos through your system's GStreamer.
+   Without an H.264 decoder CrealityScan closes when it plays one, which happens
+   on its first launch. Setup and `doctor` print the command if none is found.
 
    The installer is 32-bit, so Wine also needs 32-bit X11 libraries (often
    already present where Steam is installed). On Debian/Ubuntu:
@@ -27,8 +32,8 @@
    Arch). NVIDIA needs the proprietary driver with OpenCL; a user's NVIDIA T600
    laptop passed setup and diagnostics. Other GPUs and OpenCL drivers are
    untested (see LIMITATIONS.md).
-2. Download **CrealityScan 4.3.2 for Windows** (`CrealityScan_win_4.3.2.exe`)
-   from Creality into your Downloads folder.
+2. Download **CrealityScan 4.3.5 for Windows** (`CrealityScan_win_4.3.5.exe`)
+   from Creality into your Downloads folder. 4.3.3 and 4.3.2 are also accepted.
 3. From this repository, run:
 
    ```sh
@@ -57,8 +62,8 @@ setup builds them from source, which needs the build packages below.
 ## Manual setup and building from source
 
 The rest of this guide is the step-by-step recipe that `setup` automates, for
-custom locations or building from source. It pins the tested 4.3.2 installer,
-Wine runner and DXVK release in `config/versions.lock.json` and rejects different
+custom locations or building from source. It pins the tested CrealityScan
+installers (4.3.5, 4.3.3 and 4.3.2), Wine runner and DXVK release in `config/versions.lock.json` and rejects different
 hashes rather than applying version-specific shims to untested binaries.
 This is functional reproducibility from pinned inputs, not a claim of
 bit-identical compiler output across toolchains or support for every GPU or
@@ -81,8 +86,8 @@ system packages, drivers, udev rules or firewall rules.
 
 ## Obtain external inputs
 
-1. Obtain **CrealityScan_win_4.3.2.exe** from Creality; expected SHA-256 is in the
-   lockfile. Keep the installer outside the repo. It contains the required x64
+1. Obtain **CrealityScan_win_4.3.5.exe** (or 4.3.3, 4.3.2) from Creality; the expected
+   SHA-256 of each supported release is in the lockfile. Keep the installer outside the repo. It contains the required x64
    app/SDK; no Windows display driver is installed by this integration.
 2. The standalone **Kron4ek Proton Experimental 11.0 amd64** Wine distribution and
    the official **DXVK 3.1.1** release. `python3 scripts/creality.py fetch`
@@ -103,7 +108,7 @@ retain their own licenses. No external binary is committed here.
 From the repository directory, substitute real absolute paths:
 
 ```sh
-python3 scripts/creality.py configure --runner '/absolute/path/to/wine-proton-exp-11.0-amd64' --installer '/absolute/path/to/CrealityScan_win_4.3.2.exe' --dxvk-dir '/absolute/path/to/dxvk/x86_64-windows' --data-dir '/absolute/path/to/NEW-crealityscan-data'
+python3 scripts/creality.py configure --runner '/absolute/path/to/wine-proton-exp-11.0-amd64' --installer '/absolute/path/to/CrealityScan_win_4.3.5.exe' --dxvk-dir '/absolute/path/to/dxvk/x86_64-windows' --data-dir '/absolute/path/to/NEW-crealityscan-data'
 ```
 
 This exclusively creates ignored `config.local.json`; it refuses overwrite.
@@ -160,9 +165,10 @@ scan SDK only accepts OpenCL platforms from known GPU vendors and Rusticl report
 the app's scan log). It changes only that platform's vendor string. Rusticl also
 needs `"RUSTICL_ENABLE": "radeonsi"` and, to hide Mesa's older Clover driver,
 `"OCL_ICD_VENDORS": "/etc/OpenCL/vendors/rusticl.icd"` in `environment`: the
-sandbox does not inherit `/etc/environment`. The helper, `opencl-vendor.so`, is
-not in the `helpers-v1` prebuilt release, so it must be built from source, and
-adding it changes the build baseline: install into a new `data_dir`.
+sandbox does not inherit `/etc/environment`. The helper, `opencl-vendor.so`, needs
+`helpers-v4` or newer, which `setup` downloads for new installs. An install made with
+older helpers needs them replaced: delete the `build` folder, set a new `data_dir` in
+the config and run `setup` again (your scans stay in the exports folder).
 
 ## Build and install
 
@@ -191,7 +197,32 @@ Rerunning install on a completed installation only checks integrity. A failed or
 interrupted install is preserved and refused on retry: inspect its logs and use
 a **different new data_dir**. Never restore an old prefix over later projects.
 Building changed code after installation also requires a new data directory for
-validation; no automatic upgrade overwrites an existing user's application.
+validation; nothing overwrites an existing user's application.
+
+## Update to a newer CrealityScan
+
+```sh
+python3 scripts/creality.py update
+```
+
+Moves an existing setup to the newest supported installer in Downloads (or
+`--installer PATH`). The app must be closed. In order, it:
+
+1. installs the new version into a new folder beside the current `data_dir`
+   (`data-<version>`) and runs the diagnostics there;
+2. copies `Projects` to `<exports folder>-projects-before-<version>`. Both
+   versions share the real `Projects` folder, and a newer app may convert
+   projects, so this copy is the way back. It needs that much free space;
+   `--no-backup` skips it;
+3. copies the app's own data (project list, settings, gallery) from the old
+   install. Logs, crash reports and Unity's window settings are not copied;
+4. points `data_dir` and `installer` in the config at the new install.
+
+A failure before step 4 leaves the config, and so the menu entry, on the current
+install; fix the cause and run it again. The old install is never changed or
+removed. To go back, set `data_dir` in the config to its path. Models you saved
+inside the old install rather than in Documents are listed at the end; copy them
+out before deleting it.
 
 ## Validate without a scanner
 
@@ -220,6 +251,11 @@ python3 scripts/creality.py launch --mode wifi
 Use one command at a time. USB mode discovers the actual Pika endpoints and
 serial, verifies access/ownership, and starts private helper processes. Its
 network namespace is isolated, so it cannot silently fall back to Wi-Fi.
+With no Pika connected, USB mode opens the app without a scanner and says so (a
+desktop notification when started from the menu). The scanner is only looked for
+at launch: to scan, close the app, connect the Pika and launch again. A Pika that
+is connected but cannot be used (missing permissions, busy, or two of them) still
+stops the launch with the reason.
 See [USB.md](USB.md) for permissions and cross-checkout locking.
 Wi-Fi mode shares the host network and exposes no scanner USB nodes. Connect
 your scanner network through your normal desktop network tools first; no adapter,
@@ -278,3 +314,24 @@ Removal: remove only the newly created data directory and its
 `<data-directory-hash>.json` baseline in `~/.local/share/crealityscan-linux/trust/`
 (or the checkout's `.local-trust/` for older installs). A prefix without its
 baseline is never adopted: `install` refuses it and `setup` moves it aside.
+
+## Adding a new CrealityScan version
+
+Setup accepts only installers listed under `crealityscan` in
+`config/versions.lock.json`. Each entry pairs an installer's SHA-256 with the
+SHA-256 of the `OrbbecSDK.dll` it installs, and install refuses an SDK that does
+not match its installer. The first entry is preferred when several supported
+installers are in Downloads. To check a new release before listing it:
+
+1. Install it into a throwaway `data_dir` using the project's sandbox, and record
+   the installer and `CrealityScan_Data/Plugins/x86_64/OrbbecSDK.dll` hashes.
+2. Compare the new SDK's export names with `src/usb-bridge/sdk-proxy.def`. The
+   forwarder resolves by name, so added exports are harmless unless the app
+   imports them. A removed or renamed export needs a regenerated `.def` and a
+   new helpers release.
+3. Check that the SDK still imports every function the bridge hooks (the
+   `hooks` table in `src/usb-bridge/device-tree.inc`).
+4. Run `install`, `diagnose` and `smoke` on the throwaway config. On a scan with
+   the blue-laser fix enabled, the session's `wine.log` shows
+   `Blue-laser compatibility: exact program fingerprint matched` only if the
+   OpenCL kernel is unchanged; otherwise the fix stays inactive.
