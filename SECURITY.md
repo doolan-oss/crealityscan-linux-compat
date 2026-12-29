@@ -48,6 +48,13 @@ The display is chosen by `display` in the local config:
   satellite process runs outside the sandbox with Wayland access and, as of
   0.8.3, bridges the clipboard and primary selection while the app has focus.
 
+While a display is attached, in either mode, the sandbox shares your System V IPC
+namespace: Wine draws windows through shared memory that the X server, outside the
+sandbox, has to find by ID. With a private namespace those IDs could match another
+program's memory, which crashed the app at startup. The app can therefore see, and
+attach where permissions allow, System V shared memory, semaphores and message queues
+of your other programs. POSIX shared memory (`/dev/shm`) stays private.
+
 There is no automatic fallback between modes; a missing display or
 xwayland-satellite fails the launch.
 
