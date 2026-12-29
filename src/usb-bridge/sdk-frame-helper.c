@@ -24,11 +24,18 @@
 #include <libyuv/convert_argb.h>
 #include <libyuv/convert_from_argb.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <netinet/tcp.h>
 #include <sys/file.h>
 #include "scanner-profile.h"
 #include "scanner-node.h"
-struct metadata_capture { int fd,streaming; void *maps[4]; size_t lengths[4]; unsigned count; uint32_t pending_sequence; unsigned pending_length; unsigned char pending[256]; };
+/* A device header the kernel passed on, with the kernel time of its frame.
+ * state: 0 none, 1 seen once, 2 confirmed by a second header. Kept per camera in
+ * memory shared by the stream processes, so it outlives a stream restart. */
+struct device_clock { int state; uint64_t us; uint32_t pts; unsigned char header[12]; };
+static struct device_clock *clocks;
+struct metadata_capture { int fd,streaming; void *maps[4]; size_t lengths[4]; unsigned count; uint32_t pending_sequence; unsigned pending_length; unsigned char pending[256];
+  struct device_clock suspect; unsigned rebuilt; };
 struct capture {
   struct metadata_capture meta;
   int fd, streaming;
@@ -121,6 +128,40 @@ static unsigned metadata_frame(struct metadata_capture *m,uint32_t sequence,unsi
     if(meta_sequence>sequence){m->pending_sequence=meta_sequence;m->pending_length=length;memcpy(m->pending,uvc,length);return 0;}
   }
   return 0;
+}
+/* uvcvideo drops a 12-byte header whose SCR repeats the previous one, and the
+ * Otter Lite Basic changes its SCR only every 2 s or so, so most frames arrive
+ * with an empty metadata buffer. Rebuild such a header: the SCR is the repeated
+ * one, and the PTS continues from the last good PTS by the time elapsed between
+ * the two frames' kernel timestamps. The scanner's PTS clock is 1 MHz (its
+ * dwClockFrequency); measured drift against the kernel clock was about 15 us/s.
+ * The first PTS of a stream can be stale (30 ms up to minutes), so a PTS that
+ * disagrees with a confirmed clock is replaced until a second one backs it up. */
+static uint32_t clock_pts(const struct device_clock *k,uint64_t us){return k->pts+(uint32_t)(us-k->us);}
+static int clock_agrees(const struct device_clock *k,uint64_t us,uint32_t pts){
+  int32_t off=(int32_t)(pts-clock_pts(k,us));
+  uint64_t age=us>k->us?us-k->us:0,limit=5000+age/10000;
+  return (uint64_t)(off<0?-(int64_t)off:off)<=limit;
+}
+static unsigned metadata_rebuild(struct metadata_capture *m,unsigned endpoint,unsigned length,uint64_t us,unsigned char *uvc){
+  if(length>12||!clocks)return length;
+  struct device_clock *own=&clocks[endpoint];
+  if(length==12){
+    struct device_clock k={.state=1,.us=us,.pts=uvc[2]|uvc[3]<<8|uvc[4]<<16|(uint32_t)uvc[5]<<24};
+    memcpy(k.header,uvc,12);
+    if((own->state&&clock_agrees(own,us,k.pts))||(m->suspect.state&&clock_agrees(&m->suspect,us,k.pts)))k.state=2;
+    if(k.state==2||own->state<2){*own=k;m->suspect.state=0;return 12;}
+    m->suspect=k;memcpy(own->header+6,uvc+6,6);
+  }
+  const struct device_clock *k=own;
+  /* No header from this camera yet: all cameras share the scanner's clock. */
+  for(unsigned i=0;!k->state&&i<PROFILE_MAX_CAMERAS;i++)if(clocks[i].state)k=&clocks[i];
+  if(!k->state)return 0;
+  uint32_t pts=clock_pts(k,us);
+  memcpy(uvc,k->header,12);
+  uvc[2]=pts;uvc[3]=pts>>8;uvc[4]=pts>>16;uvc[5]=pts>>24;
+  if(!m->rebuilt++)fprintf(stderr,"endpoint %u: rebuilding UVC headers the kernel left out\n",endpoint);
+  return 12;
 }
 static void capture_close(struct capture *c) {
   if (c->fd < 0)
@@ -228,6 +269,14 @@ static int capture_open(struct capture *c, const char *node, const char *metanod
   c->streaming = 1;
   return 0;
 }
+/* Decode an MJPEG frame to BGR24 (with an argb buffer) or NV12. Returns the
+ * decoded size, or 0 if the frame is damaged. */
+static uint32_t color_frame(const unsigned char *jpeg,size_t length,unsigned char *argb,unsigned char *out,int w,int h){
+  int dw=0,dh=0,pixel_count=w*h;
+  if(MJPGSize(jpeg,length,&dw,&dh)||dw!=w||dh!=h)return 0;
+  if(argb)return MJPGToARGB(jpeg,length,argb,w*4,w,h,w,h)||ARGBToRGB24(argb,w*4,out,w*3,w,h)?0:pixel_count*3;
+  return MJPGToNV12(jpeg,length,out,w,out+pixel_count,w,w,h,w,h)?0:pixel_count*3/2;
+}
 static int capture_frame(struct capture *c, unsigned char *out, uint32_t *header, unsigned char *meta) {
   struct pollfd p = {.fd = c->fd, .events = POLLIN};
   int r;
@@ -257,8 +306,9 @@ static int capture_frame(struct capture *c, unsigned char *out, uint32_t *header
   }
   if (xioctl(c->fd, VIDIOC_QBUF, &b) < 0)
     return -1;
-  if(ok)header[6]=metadata_frame(&c->meta,header[2],meta);
-  return ok ? 0 : -1;
+  if(!ok)return 1;
+  header[6]=metadata_frame(&c->meta,header[2],meta);
+  return 0;
 }
 
 /* Authenticated private protocol v2. Setup: token[64], magic 'PIK2', endpoint,
@@ -325,22 +375,28 @@ static void client(int sock, const char **nodes) {
       }
       if (op != 'N') break;
       uint32_t h[8] = {0};unsigned char meta[256]={0};
-      for(unsigned skipped=0;skipped<8;skipped++){
-        if(capture_frame(&c,pixels,h,meta)){h[0]=errno?errno:EIO;break;}
+      /* A restarted stream often begins with a burst of frame fragments, dozens
+       * within a few ms: skip damaged frames for up to 1.5 s before giving up.
+       * The kernel does not flag every colour fragment; those fail to decode. */
+      unsigned damaged=0;struct timespec start,now;clock_gettime(CLOCK_MONOTONIC,&start);
+      for(unsigned skipped=0;skipped<8;){
+        int r=capture_frame(&c,pixels,h,meta);
+        if(!r&&convert_color&&!(h[1]=color_frame(pixels,h[1],argb,converted,(int)width,(int)height)))r=1;
+        if(r>0){
+          damaged++;clock_gettime(CLOCK_MONOTONIC,&now);
+          if(!stopping&&(now.tv_sec-start.tv_sec)*1000+(now.tv_nsec-start.tv_nsec)/1000000<1500)continue;
+        }
+        if(r){h[0]=r<0&&errno?errno:EIO;break;}
+        if(!metadata_required)h[6]=metadata_rebuild(&c.meta,req[1],h[6],(uint64_t)h[5]<<32|h[4],meta);
         if(h[6])break;
+        skipped++;
       }
+      if(damaged)fprintf(stderr,"endpoint %u: skipped %u damaged frames%s\n",req[1],damaged,h[0]?", giving up":"");
       if(!h[0]&&!h[6]){
         if(metadata_required){h[0]=ENODATA;fprintf(stderr,"No paired UVC metadata after 8 frames\n");}
         else if(!(h[2]%120)||h[2]<5)fprintf(stderr,"endpoint %u: frame %u sent without UVC metadata\n",req[1],h[2]);
       }
-      unsigned char *output=pixels;
-      if(!h[0]&&convert_color){
-        int decoded_width=0,decoded_height=0,w=(int)width,ht=(int)height;
-        if(MJPGSize(pixels,h[1],&decoded_width,&decoded_height)||decoded_width!=w||decoded_height!=ht||
-           (convert_rgb?(MJPGToARGB(pixels,h[1],argb,w*4,w,ht,w,ht)||ARGBToRGB24(argb,w*4,converted,w*3,w,ht)):MJPGToNV12(pixels,h[1],converted,w,converted+pixel_count,w,w,ht,w,ht))){
-          h[0]=EILSEQ;fprintf(stderr,"MJPEG color conversion failed (decoded %dx%d)\n",decoded_width,decoded_height);
-        }else {h[1]=convert_rgb?pixel_count*3:pixel_count*3/2;output=converted;}
-      }
+      unsigned char *output=convert_color?converted:pixels;
       if (all(sock, h, sizeof(h), 1) || h[0] || all(sock, output, h[1], 1) || all(sock,meta,h[6],1)) break;
     }
     free(argb);free(converted);free(pixels);
@@ -384,6 +440,8 @@ int main(int argc, char **argv) {
   struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(number), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
   if (bind(listener, (void *)&a, sizeof(a)) || listen(listener, 2)) return 2;
   pid_t children[8] = {0};
+  clocks = mmap(NULL, PROFILE_MAX_CAMERAS * sizeof(*clocks), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+  if (clocks == MAP_FAILED) return 2;
   printf("READY private raw frame service v2 for scanner 2bc5:%04x, %u cameras\n", scanner_pid(), camera_count()); fflush(stdout);
   while (!stopping) {
     for (unsigned i = 0; i < 8; i++) if (children[i]) {

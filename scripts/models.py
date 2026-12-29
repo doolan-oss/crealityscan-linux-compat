@@ -28,6 +28,8 @@ class Model:
     units_per_camera: bool = False
     # Refuse frames that arrive without UVC metadata (timestamps for sync).
     needs_metadata: bool = True
+    # V4L2 exposure mode the colour camera gets when the app asks for auto (0).
+    colour_auto_exposure: int = 0
 
 
 def decoded(modes):
@@ -44,6 +46,11 @@ OTTER_RATES = (30, 20, 15, 10, 5)
 OTTER_MONO = (*(('Y10 ', w, h, OTTER_RATES) for w, h in ((320, 200), (640, 400), (1280, 800))),
               *(('GREY', w, h, OTTER_RATES) for w, h in ((320, 200), (640, 400), (1280, 800), (800, 600))),
               *(('MJPG', w, h, OTTER_RATES) for w, h in ((320, 200), (640, 400), (1280, 800))))
+# The Otter Lite Basic lists the Otter's sizes and formats, at up to 60 fps on USB 3.
+LITE_RATES = (60, 50, 40, 30, 20, 15, 10, 5)
+# Without 50 fps: the helpers take at most 200 mode/rate pairs per camera (PROFILE_MAX_TYPES).
+LITE_COLOUR_RATES = (60, 40, 30, 20, 15, 10, 5)
+LITE_MONO = tuple((f, w, h, LITE_RATES) for f, w, h, _ in OTTER_MONO)
 OTTER_COLOUR_SIZES = ((320, 240), (640, 480), (1280, 720), (1280, 960), (1920, 1080), (640, 360), (1280, 800))
 
 # The Raptor's two IR cameras (issue #13), in the order each lists them, minus
@@ -80,14 +87,25 @@ MODELS = {m.key: m for m in (
                        *(('MJPG', w, h, OTTER_RATES) for w, h in OTTER_COLOUR_SIZES)))),
           experimental=True, note='untested: no Otter owner has reported a scan yet',
           units_per_camera=True, needs_metadata=False),
+    # From a survey of the hardware on USB 3: the Otter's interface layout
+    # and units. The SDK lists 0c09 by name, next to 0c04 and 06da.
+    Model('otter-lite-basic', 'Creality Otter Lite Basic', 'Otter Lite Basic', '0c09',
+          ((4, PIKA_XU_GUID), (8, ORBB_1_GUID), (12, ORBB_2_GUID)), (
+              LITE_MONO, LITE_MONO,
+              decoded((*(('YUYV', w, h, LITE_COLOUR_RATES) for w, h in OTTER_COLOUR_SIZES),
+                       *(('MJPG', w, h, LITE_COLOUR_RATES) for w, h in OTTER_COLOUR_SIZES)))),
+          experimental=True, note='calibration and a full scan reported by one owner',
+          # With the scanner's pulsed white light on, auto exposure goes black when the
+          # scanner moves and stays black. Mode 2, the camera's default, keeps working.
+          units_per_camera=True, needs_metadata=False, colour_auto_exposure=2),
     # From the survey in issue #13: left IR, right IR and colour cameras, the
-    # Otter's three extension units and UVC metadata on every camera. The SDK's
+    # Otter's three extension units and a metadata node on every camera. The SDK's
     # Raptor defaults are both IR cameras at 1920x1200 50 fps and colour at 1280x800.
     Model('raptor', 'Creality CR-Scan Raptor', 'CR-Scan Raptor', '06a8',
           ((4, PIKA_XU_GUID), (8, ORBB_1_GUID), (12, ORBB_2_GUID)),
           (RAPTOR_IR_LEFT, RAPTOR_IR_RIGHT, decoded(RAPTOR_COLOUR)),
           experimental=True, note='untested: no Raptor owner has reported a scan yet',
-          units_per_camera=True),
+          units_per_camera=True, needs_metadata=False),
 )}
 BY_PID = {m.pid: m for m in MODELS.values()}
 
@@ -192,6 +210,8 @@ def environment(model, descriptors):
             e[f'PIKA_XU_{n}'] = ';'.join(f'{u}:{g}:{m or 0xffffffff:x}' for u, g, m in own) or 'none'
     if not model.needs_metadata:
         e['PIKA_METADATA_REQUIRED'] = '0'
+    if model.colour_auto_exposure:
+        e['PIKA_COLOUR_AUTO_EXPOSURE'] = str(model.colour_auto_exposure)
     return e
 
 

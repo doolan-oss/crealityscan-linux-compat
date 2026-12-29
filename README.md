@@ -23,10 +23,27 @@ before relying on it.
    The GStreamer package decodes the app's H.264 tutorial videos; without it
    CrealityScan closes on its first launch. Setup reminds you if it is missing.
 
+   The CrealityScan installer is a 32-bit Windows program, so Wine also needs
+   32-bit X11 libraries. Systems with Steam usually have them already. On
+   Debian/Ubuntu:
+
+   ```sh
+   sudo dpkg --add-architecture i386 && sudo apt update
+   sudo apt install libx11-6:i386 libxext6:i386 libxcursor1:i386 libxi6:i386 \
+     libxfixes3:i386 libxcomposite1:i386 libxinerama1:i386 libxrender1:i386 \
+     libxrandr2:i386 libxxf86vm1:i386 libfontconfig1:i386
+   ```
+
+   Without them the installer stops with `System Error. Code: 120. Call not
+   implemented.` in its `installer.log`.
+
    Your GPU also needs a Vulkan driver and an OpenCL driver. On AMD, the tested
    OpenCL driver is ROCm (`rocm-opencl-runtime` on Arch/CachyOS). On NVIDIA, use
    the proprietary driver with its OpenCL support (`opencl-nvidia` on Arch).
    On laptops with both Intel and NVIDIA graphics, setup selects the NVIDIA GPU.
+   AMD GPUs without ROCm (for example integrated Radeon graphics) can use Mesa's
+   Rusticl OpenCL driver with extra settings; see
+   [docs/SETUP.md](docs/SETUP.md#configure-fish-and-bash-compatible).
 2. Download **CrealityScan 4.3.5 for Windows** (`CrealityScan_win_4.3.5.exe`)
    from Creality into your Downloads folder. The 4.3.3 and 4.3.2 installers are
    also accepted; setup identifies each one by its checksum.
@@ -94,9 +111,11 @@ To uninstall, delete `~/.local/share/crealityscan-linux`,
 
 ## Other Creality scanners
 
-Only the **Creality Pika** is known to work so far. The **Sermoon S1**,
-**CR-Scan Otter** and **CR-Scan Raptor** have experimental support: if you have one, run
-`python3 scripts/creality.py experimental sermoon-s1` (or `... experimental otter`, `... experimental raptor`) once, start CrealityScan,
+The **Creality Pika** is supported. The **Otter Lite Basic**, **Sermoon S1**,
+**CR-Scan Otter** and **CR-Scan Raptor** have experimental support; so far one owner
+has reported full scans with the Otter Lite Basic. If you have one, run
+`python3 scripts/creality.py experimental` to see its name, turn it on once with, for
+example, `python3 scripts/creality.py experimental raptor`, and start CrealityScan,
 then run `python3 scripts/creality.py logs` and attach the zip file it saves to
 your hardware report, whether or not scanning worked (see [USB.md](docs/USB.md)).
 With another scanner connected the app opens without it and says so.

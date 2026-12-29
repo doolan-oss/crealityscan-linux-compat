@@ -16,9 +16,11 @@ setup and diagnostics with NVIDIA device access and PRIME offload; scanning on
 NVIDIA is not yet reported, and the RX 6800 XT allocation fix does not apply.
 USB support covers the Pika (USB ID 2bc5:0c0b). The Sermoon S1 (2bc5:0c06),
 the CR-Scan Otter (2bc5:06da) and the CR-Scan Raptor (2bc5:06a8) have experimental
-profiles built from owners' survey reports, untested on the hardware and off by
-default (see USB.md); the Otter and Raptor have three cameras. With another
-Creality scanner connected, USB launch opens the app without it and points to
+profiles built from owners' survey reports, untested on the hardware and off by default (see USB.md). The
+Otter Lite Basic (2bc5:0c09) is experimental and off by default too: its owner
+reported calibration, a full scan and export, but the app does not reconnect after
+calibration until reopened, and manual colour exposure is refused. With another Creality scanner
+connected, USB launch opens the app without it and points to
 `creality.py survey`, a read-only report owners can share to help add support.
 Other scanners, firmware, GPU families, OpenCL stacks and app versions are not
 validated by making configuration portable. The allocation change remains
@@ -52,6 +54,13 @@ this weaker boundary. USB mode deliberately has no network, so vendor
 cloud/login/update services may log expected failures, and importing a project
 from a phone shows no QR code: the app has no address to put in it. Wi-Fi mode
 gives the app a network, but phone import with it is untested.
+
+Calibration downloads the calibration board's data by serial number. For that,
+set `allow_host_network: true` in the config and run one session with
+`python3 scripts/creality.py launch --mode usb --network`, then return to the menu
+entry (no network). **Decline any firmware update it offers:** with a network the
+app also downloads scanner firmware by itself, and installing firmware through this
+setup is untested (see [SECURITY.md](../SECURITY.md)).
 
 The default desktop display shares your X server with other X11 apps; the
 optional isolated display (xwayland-satellite) needs XWayland 23.1+ and is not

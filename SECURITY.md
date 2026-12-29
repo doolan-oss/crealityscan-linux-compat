@@ -66,7 +66,17 @@ host network services and abstract Unix sockets, including the abstract
 sockets of X servers. In isolated display mode, the desktop X server's cookie is
 still withheld, but permissive host X-server access rules would let the app reach
 it in Wi-Fi mode. Do not treat Wi-Fi mode as equivalent to USB security
-isolation. A separate network broker would require additional implementation and
+isolation.
+`launch --mode usb --network` (same `allow_host_network: true` opt-in) gives a
+USB session this same host network, for example once to download calibration
+board data; the scanner is still passed through. Network sessions also see the
+host's public CA certificates (`/etc/ssl/certs` and the distribution folders it
+links to) so HTTPS can be verified.
+With a network the app also downloads scanner firmware from Creality on its own
+(seen with 4.3.2 for the Pika) and keeps it, so it can offer it in later offline
+sessions too. Whether newer versions always ask before installing it is unknown.
+Decline firmware updates here: flashing through this setup is untested.
+A separate network broker would require additional implementation and
 scanner validation. Nothing here authenticates the vendor SDK's Wi-Fi protocol.
 
 ## Integrity

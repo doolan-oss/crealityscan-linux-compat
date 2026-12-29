@@ -25,6 +25,9 @@ def verify_build():
     return hashes
 
 def wine(c,log,args,*,backend='disabled',extra=None,gpu=True,display=True,network=False,devices=(),seconds=90,workdir=None,exports=False):
+    if c.get('opencl_vendor_fix') and not (ROOT/'build/opencl-vendor.so').is_file():
+        raise RuntimeError('opencl_vendor_fix needs newer helper programs than those in build/. '
+                           'Run "python3 scripts/creality.py setup" to update them; your scans are kept.')
     e=environment(c,log,backend);e.update({'CREALITY_RUNNER':str(c['runner']),'CREALITY_SOURCE':str(RUNTIME_ROOT),
           'CREALITY_WORKDIR':str(workdir or c['prefix']),'CREALITY_SECONDS':str(seconds)})
     if extra:e.update(extra)
@@ -133,9 +136,10 @@ def move_to_newer(c,config,installer,backup):
         for p in strays:print(' ',p)
     onboard.finish(config)
 
-def launch(c,mode,smoke=False):
-    if mode=='wifi' and not c.get('allow_host_network',False):
-        raise RuntimeError('Wi-Fi requires explicit allow_host_network=true; read the weaker isolation boundary in SECURITY.md')
+def launch(c,mode,smoke=False,network=False):
+    network=(network or mode=='wifi') and not smoke
+    if network and not c.get('allow_host_network',False):
+        raise RuntimeError(('Wi-Fi' if mode=='wifi' else 'Network access')+' requires explicit allow_host_network=true; read the weaker isolation boundary in SECURITY.md')
     dependencies(c);lock=owned(c);verify_install(c);log=logdir(c,'smoke'if smoke else mode);prepare_exports(c)
     e={};nodes=[];scanner_lock=None
     if mode=='usb' and not smoke:
@@ -147,7 +151,7 @@ def launch(c,mode,smoke=False):
             print(message,flush=True);notify(message,'CrealityScan is opening without a scanner')
     if smoke:e['DXVK_HUD']='devinfo'
     code=wine(c,log,[winpath(appdir(c)/'CrealityScan.exe'),'-logFile',winpath(log/'Player.log')],
-              extra=e,devices=nodes,network=mode=='wifi' and not smoke,seconds=35 if smoke else 0,workdir=appdir(c),exports=True)
+              extra=e,devices=nodes,network=network,seconds=35 if smoke else 0,workdir=appdir(c),exports=True)
     if smoke:
         player=stateio.read_text(log/'Player.log')if (log/'Player.log').exists()else ''
         success=code in (0,124) and any(s in player for s in ('HomeState','HomePanel')) and 'Direct3D' in player
@@ -192,6 +196,7 @@ def main():
     for cmd in ('doctor','install','diagnose','smoke'):sub.add_parser(cmd)
     p=sub.add_parser('build');p.add_argument('--portable',action='store_true',help='link libyuv statically (release builds)')
     p=sub.add_parser('launch');p.add_argument('--mode',choices=('usb','wifi'),default='usb')
+    p.add_argument('--network',action='store_true',help='USB mode with host network, e.g. to download calibration board data (needs allow_host_network)')
     args=ap.parse_args()
     if args.command=='survey':
         import survey;print(survey.report());return
@@ -200,8 +205,11 @@ def main():
     if args.command=='setup':
         c=onboard.prepare(args.config,args.installer,args.gpu_name)
         dependencies(c,installer=True);onboard.helpers(c,build)
-        onboard.set_aside_outdated(c);onboard.set_aside_incomplete(c)
-        install(c);diagnose(c);onboard.finish(args.config);return
+        previous=onboard.set_aside_outdated(c);onboard.set_aside_incomplete(c)
+        install(c)
+        if previous and not update.in_use(c['prefix']):
+            print('Kept',update.carry_over(previous/'prefix',c['prefix']),'files of app data (project list, settings, gallery).',flush=True)
+        diagnose(c);onboard.finish(args.config);return
     if args.command=='experimental':
         experimental(args.config,args.model,args.off);return
     if args.command=='update':
@@ -237,7 +245,7 @@ def main():
     elif args.command=='install':install(c)
     elif args.command=='diagnose':diagnose(c)
     elif args.command=='smoke':launch(c,'usb',smoke=True)
-    elif args.command=='launch':launch(c,args.mode)
+    elif args.command=='launch':launch(c,args.mode,network=args.network)
 
 def notify(message,title='CrealityScan could not start'):
     # Menu launches have no terminal; show messages on the desktop instead.

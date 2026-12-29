@@ -38,12 +38,14 @@
   ],
   "runner_tree_sha256": "bf7464300c5fdb75dfb01c954a2201c68388a44ce70189b81df63dbacc753ab4",
   "helpers": {
-    "version": "helpers-v3",
-    "url": "https://github.com/doolan-oss/crealityscan-linux-compat/releases/download/helpers-v3/crealityscan-helpers-v3.tar.gz",
-    "sha256": "9941a84f741afef90d493cb2332b6341c9c1d9c1b8b1b141b2f73861e7cf36b3",
+    "version": "helpers-v5",
+    "url": "https://github.com/doolan-oss/crealityscan-linux-compat/releases/download/helpers-v5/crealityscan-helpers-v5.tar.gz",
+    "sha256": "fef0a71e6be67962f18f45b62fc1b74d8217f630fc84db118a0cb1b7c835dd0d",
     "supersedes": [
       "402a3d1c3b5b4fb9acd2c14c6d31fc81d31f4e1c56707f09f2dd7fe7387232fb",
-      "e814b33be6f41d2285c110f91680d5031abba65ecc1e23c1bed77bd05e196b97"
+      "e814b33be6f41d2285c110f91680d5031abba65ecc1e23c1bed77bd05e196b97",
+      "8a27ac9f14941c368e4e5378fd81e211f68b1840a01cc0ab230dd54f603c104a",
+      "1cd71fbf9bdbbe27f1584fcc9fca01302515da5bada8a83096a09df342e4f07d"
     ]
   }
 }

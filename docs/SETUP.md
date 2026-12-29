@@ -11,6 +11,22 @@
    Without an H.264 decoder CrealityScan closes when it plays one, which happens
    on its first launch. Setup and `doctor` print the command if none is found.
 
+   The installer is 32-bit, so Wine also needs 32-bit X11 libraries (often
+   already present where Steam is installed). On Debian/Ubuntu:
+
+   ```sh
+   sudo dpkg --add-architecture i386 && sudo apt update
+   sudo apt install libx11-6:i386 libxext6:i386 libxcursor1:i386 libxi6:i386 \
+     libxfixes3:i386 libxcomposite1:i386 libxinerama1:i386 libxrender1:i386 \
+     libxrandr2:i386 libxxf86vm1:i386 libfontconfig1:i386
+   ```
+
+   Without them Wine's 32-bit display driver (`i386-unix/winex11.so`) cannot
+   load, explorer does not start and the installer's `installer.log` ends with
+   `System Error. Code: 120. Call not implemented.` (`CreateWindowExW` fails).
+   `wine.log` does not show the cause because setup runs Wine with
+   `WINEDEBUG=-all`.
+
    Your GPU also needs a working Vulkan driver and an OpenCL driver. The tested
    combination is an AMD RX 6800 XT with ROCm OpenCL (`rocm-opencl-runtime` on
    Arch). NVIDIA needs the proprietary driver with OpenCL; a user's NVIDIA T600
@@ -141,6 +157,18 @@ other GPUs/ICDs work. `blue_laser_fix` and `device_memory_fix` are opt-in boolea
 in the local config, enabled by the tested recipe. Their prefix guard is provided
 by the launcher; no source recompilation is needed for a different checkout path.
 
+`opencl_vendor_fix` (optional, default `false`) is for AMD GPUs that use Mesa's
+Rusticl OpenCL driver instead of ROCm, such as integrated Radeon graphics. The
+scan SDK only accepts OpenCL platforms from known GPU vendors and Rusticl reports
+`Mesa/X.org`, so without it the SDK finds no GPU and scan preview fails with
+`OB_SCAN_ERROR_GRAPHICS_PROBLEM` (`dgg_init_gpu: -32` and `find 0 gpu devices` in
+the app's scan log). It changes only that platform's vendor string. Rusticl also
+needs `"RUSTICL_ENABLE": "radeonsi"` and, to hide Mesa's older Clover driver,
+`"OCL_ICD_VENDORS": "/etc/OpenCL/vendors/rusticl.icd"` in `environment`: the
+sandbox does not inherit `/etc/environment`. The helper, `opencl-vendor.so`, needs
+`helpers-v4` or newer. For an install made with older helpers, run `setup` again: it
+updates them and reinstalls the app, keeping your scans, project list and settings.
+
 ## Build and install
 
 ```sh
@@ -171,7 +199,8 @@ Building changed code after installation also requires a new data directory for
 validation; nothing overwrites an existing user's application.
 `setup` handles this for you when a newer helper release is pinned: it fetches
 it, moves the earlier install aside to `data.previous-…` (nothing is deleted;
-remove it once the new install works) and installs afresh.
+remove it once the new install works), installs afresh and copies over the app's
+project list and settings.
 
 ## Update to a newer CrealityScan
 
