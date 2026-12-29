@@ -83,7 +83,7 @@ MODELS = {m.key: m for m in (
               LITE_MONO, LITE_MONO,
               decoded((*(('YUYV', w, h, LITE_COLOUR_RATES) for w, h in OTTER_COLOUR_SIZES),
                        *(('MJPG', w, h, LITE_COLOUR_RATES) for w, h in OTTER_COLOUR_SIZES)))),
-          experimental=True, note='untested: no scan made yet',
+          experimental=True, note='calibration and a full scan reported by one owner',
           # With the scanner's pulsed white light on, auto exposure goes black when the
           # scanner moves and stays black. Mode 2, the camera's default, keeps working.
           units_per_camera=True, needs_metadata=False, colour_auto_exposure=2),

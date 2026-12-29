@@ -94,9 +94,10 @@ To uninstall, delete `~/.local/share/crealityscan-linux`,
 
 ## Other Creality scanners
 
-Only the **Creality Pika** is known to work so far. The **Sermoon S1** and the
-**CR-Scan Otter** have experimental support: if you have one, run
-`python3 scripts/creality.py experimental sermoon-s1` (or `... experimental otter`) once, start CrealityScan,
+The **Creality Pika** is supported. The **Otter Lite Basic**, **Sermoon S1** and
+**CR-Scan Otter** have experimental support; so far one owner has reported full scans
+with the Otter Lite Basic. If you have one, run
+`python3 scripts/creality.py experimental otter-lite-basic` (or `sermoon-s1`, or `otter`) once, start CrealityScan,
 then run `python3 scripts/creality.py logs` and attach the zip file it saves to
 your hardware report, whether or not scanning worked (see [USB.md](docs/USB.md)).
 With another scanner connected the app opens without it and says so.

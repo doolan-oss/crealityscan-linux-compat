@@ -19,7 +19,7 @@ the bridge used before profiles existed.
 | Creality Pika | 2bc5:0c0b | Supported |
 | Creality Sermoon S1 | 2bc5:0c06 | Experimental, untested; off by default |
 | Creality CR-Scan Otter | 2bc5:06da | Experimental, untested; off by default; needs helpers-v3 or newer |
-| Creality Otter Lite Basic | 2bc5:0c09 | Experimental; off by default; needs helpers built from this source |
+| Creality Otter Lite Basic | 2bc5:0c09 | Experimental; calibration, scan and export reported by one owner; off by default; needs helpers newer than helpers-v4 |
 
 The Sermoon S1 profile comes from a user's `survey` report: the same interface
 layout and unit-4 extension unit as the Pika, an extra unit 6 (which the SDK is
