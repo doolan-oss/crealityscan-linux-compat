@@ -147,8 +147,9 @@ entries in `environment` using values measured on your machine:
 - `__NV_PRIME_RENDER_OFFLOAD` (`1`) and `__GLX_VENDOR_LIBRARY_NAME` (`nvidia`):
   render on the NVIDIA GPU of a laptop that also has Intel or AMD graphics.
   `setup` sets both when it detects that combination.
-- `HSA_ENABLE_SDMA`: defaults to 0 for the tested ROCm workaround; override to 1
-  only as an explicit experiment. This affects this app process, not the desktop.
+- `HSA_ENABLE_SDMA`: AMD's DMA copy engines. Defaults to 1 for RX 9000 cards, where
+  laser scanning is much slower without them, and to 0 for others, because the RX
+  6800 XT hit a memory fault with them. Try 0 if scanning crashes the graphics driver. This affects this app process, not the desktop.
 
 No GPU UUID, PCI address, scanner serial or Wi-Fi adapter identity is supplied by
 our public example. Blank environment retains driver defaults. The RX 6800 XT

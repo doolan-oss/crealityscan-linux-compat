@@ -1,4 +1,4 @@
-/* App-local RX 6800 XT allocation fix. The stock SDK requests host-allocated
+/* App-local RX 6800 XT and RX 9000 series allocation fix. The stock SDK requests host-allocated
  * buffers even for repeatedly accessed GPU scratch data. On this ROCm stack
  * that makes kernels and completion waits much slower. Preserve kernels,
  * command ordering, access flags, COPY_HOST_PTR and explicit USE_HOST_PTR.
@@ -41,7 +41,8 @@ static int target_context(cl_context context) {
         !device_info(device, CL_DEVICE_VENDOR_ID, sizeof(vendor), &vendor, NULL) &&
         vendor == 0x1002 &&
         !device_info(device, CL_DEVICE_NAME, sizeof(name), name, NULL) &&
-        (!strcmp(name, "gfx1030") || strstr(name, "6800 XT"));
+        (!strcmp(name, "gfx1030") || strstr(name, "6800 XT") ||
+         !strncmp(name, "gfx120", 6));  /* RX 9000 series */
 }
 cl_mem clCreateBuffer(cl_context context, cl_mem_flags flags, size_t size,
                       void *host, cl_int *error) {

@@ -1,5 +1,5 @@
 """Configuration and sandbox boundaries. No shell evaluation of config values."""
-import fcntl,hashlib,json,os,subprocess
+import fcntl,hashlib,json,os,re,subprocess
 import integrity
 from integrity import tree_digest, installation_path
 from display import MODES
@@ -83,12 +83,17 @@ def owned(c,create=False):
 
 def winpath(path):return 'Z:'+str(Path(path).resolve()).replace('/','\\')
 
+def sdma_default(gpu_name):
+    """ROCm's DMA copy engines: off for the RX 6800 XT, which hit a memory fault with them during a
+    dense scan. RX 9000 cards need them: without, each small copy takes 0.7 ms and laser scanning is slow."""
+    return '1' if re.search(r'\bRX 90\d0\b',gpu_name) else '0'
+
 def environment(c,log,backend='disabled'):
     # Avoid inherited prefixes, preloads or overrides accidentally affecting other apps.
     e={'PATH':'/usr/bin:/bin','WINEPREFIX':str(c['prefix']),'WINEARCH':'win64',
        'CREALITY_PREFIX_GUARD':str(c['prefix']),'CREALITY_GPU_NAME':c['gpu_name'],
        'WINEDLLOVERRIDES':'opencl=b;winemenubuilder.exe=d;msvcp140,msvcp140_1,vcruntime140,vcruntime140_1,concrt140=n,b;d3d11,dxgi=n;mf=n;mfstock=b,n;OrbbecSDK=n',
-       'WINEDEBUG':'-all','WINEFSYNC':'1','PROTON_NO_NTSYNC':'1','HSA_ENABLE_SDMA':'0',
+       'WINEDEBUG':'-all','WINEFSYNC':'1','PROTON_NO_NTSYNC':'1','HSA_ENABLE_SDMA':sdma_default(c['gpu_name']),
        'PIKA_CAMERA_BACKEND':backend,'PIKA_CAPTURE_OUTPUT':str(log),'DXVK_LOG_PATH':str(log)}
     e.update(c.get('environment',{}))
     preload=[]

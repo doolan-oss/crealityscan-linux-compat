@@ -35,6 +35,12 @@ class SetupTests(unittest.TestCase):
         with tempfile.TemporaryDirectory()as d,patch.object(creality,'ROOT',Path(d)):
             with self.assertRaisesRegex(RuntimeError,'needs newer helper programs'):
                 creality.wine({'opencl_vendor_fix':True},Path(d),[])
+    def test_dma_copy_engines_default_by_gpu(self):
+        with tempfile.TemporaryDirectory()as d:
+            c=load(self.config(d))
+            for name,value in (('AMD Radeon RX 6800 XT','0'),('AMD Radeon RX 9070 XT','1'),('AMD Radeon RX 9060 XT','1'),('NVIDIA GeForce RTX 5090','0')):
+                self.assertEqual(environment({**c,'gpu_name':name},Path(d))['HSA_ENABLE_SDMA'],value)
+            self.assertEqual(environment({**c,'gpu_name':'AMD Radeon RX 9070 XT','environment':{'HSA_ENABLE_SDMA':'0'}},Path(d))['HSA_ENABLE_SDMA'],'0')
     def test_unknown_environment_and_relative_paths_rejected(self):
         with tempfile.TemporaryDirectory()as d:
             p=self.config(d);c=json.loads(p.read_text());c['environment']={'LD_PRELOAD':'/bad.so'};p.write_text(json.dumps(c))
