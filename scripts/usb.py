@@ -9,22 +9,32 @@ from device import discover
 V4L,HIDRAW=Path('/sys/class/video4linux'),Path('/sys/class/hidraw')
 PRODUCTS={m.pid:[guid for _,guid in m.units] for m in models.MODELS.values()}
 
+class NoScanner(RuntimeError):
+    """No usable scanner is connected. Not a fault: the app can open without one."""
+
 def select(c):
-    """The connected scanner to use and its model; explains anything else."""
-    ds=[d for d in discover(PRODUCTS,V4L)if not c.get('scanner_serial') or d['serial']==c['scanner_serial']]
-    if not ds:
-        from survey import other_scanners
-        others=other_scanners()
-        trial=' and '.join(m.name for m in models.MODELS.values() if m.experimental)
-        if others:raise RuntimeError(f'Found {", ".join(others)}, but USB support covers only the Creality Pika '
-                                     f'(and, experimentally, the {trial}) so far. Run "python3 scripts/creality.py survey" '
-                                     'and share its output in a hardware report so support can be looked into.')
-        raise RuntimeError('No supported Creality scanner found over USB. Connect it and try again; see docs/USB.md if it is connected.')
+    """The connected scanner to use and its model. NoScanner if there is none this setup
+    can use; other errors mean one is connected, but something needs fixing first."""
+    found=discover(PRODUCTS,V4L)
+    ds=[d for d in found if not c.get('scanner_serial') or d['serial']==c['scanner_serial']]
     if len(ds)>1:raise RuntimeError('More than one scanner is connected; set scanner_serial in the config to choose one')
+    if not ds:
+        if found:raise NoScanner('The connected scanner is not the one scanner_serial in the config selects.')
+        from survey import known_attached,other_scanners
+        waiting=known_attached()
+        if waiting:raise RuntimeError(f'The {waiting[0]} is connected, but its cameras are not available yet. Wait a few seconds '
+                                      'or replug it, then try again; see docs/USB.md if this continues.')
+        others=other_scanners()
+        if others:
+            trying=', '.join(m.name.removeprefix('Creality ') for m in models.MODELS.values() if m.experimental)
+            raise NoScanner(f'Found {", ".join(others)}, but USB support covers only the Creality Pika '
+                            f'(experimentally also: {trying}) so far. Run "python3 scripts/creality.py survey" '
+                            'and share its output in a hardware report so support can be looked into.')
+        raise NoScanner('No supported Creality scanner found over USB.')
     d=ds[0];model=models.BY_PID[d['pid']]
     if model.experimental and model.key not in c.get('experimental_scanners',[]):
-        raise RuntimeError(f'USB support for the {model.name} is experimental ({model.note}). To try it, run '
-                           f'"python3 scripts/creality.py experimental {model.key}" in the project folder, then start CrealityScan again.')
+        raise NoScanner(f'USB support for the {model.name} is experimental ({model.note}). To try it, run '
+                        f'"python3 scripts/creality.py experimental {model.key}" in the project folder.')
     return d,model
 
 def device_nodes(d):
@@ -82,12 +92,12 @@ def missing_modes(model,nodes):
     return notes
 
 def prepare(c,log=None):
+    d,model=select(c)
     lockroot=Path(c['scanner_lock_root']).expanduser().resolve() if c.get('scanner_lock_root') else c['data_dir']
     lock=(lockroot/'.creality-usb-bridge-test.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     # Also catch legacy launchers whose lock is in a different checkout.
     process=subprocess.run(['pgrep','-x','CrealityScan.ex'],capture_output=True)
     if process.returncode!=1:raise RuntimeError('Close other CrealityScan sessions before opening the scanner')
-    d,model=select(c)
     nodes=d['nodes'];parent=Path(d['usb_path']);serial=d['serial']
     if not re.fullmatch('[A-Za-z0-9_-]{1,64}',serial):raise RuntimeError('Unexpected serial syntax')
     missing=[k for k in models.camera_keys(model) if k not in nodes]

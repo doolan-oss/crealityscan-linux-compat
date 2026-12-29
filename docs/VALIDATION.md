@@ -393,3 +393,65 @@ setup enables PRIME offload when it detects an NVIDIA GPU alongside an Intel or
 AMD one. On this AMD machine the sandbox still receives exactly `/dev/dri` and
 `/dev/kfd`. Unit tests cover NVIDIA node selection and when PRIME offload is
 configured. Scanning on NVIDIA has not been reported yet.
+
+## CrealityScan 4.3.3 — 9 November 2026
+
+Ubuntu 26.10, NVIDIA GeForce RTX 4070 laptop GPU alongside an integrated GPU
+(PRIME offload), desktop display, prebuilt helpers-v1, no scanner connected.
+
+- The 4.3.3 installer (product version 4.3.3, built 21 October 2026) ships a
+  changed `OrbbecSDK.dll`. Its export table keeps all 665 names the forwarder
+  was generated from and adds six, which neither `lib_orbbec_scan.dll` (the only
+  importer, by name) nor any other installed file references. All 16 functions
+  the device-tree bridge hooks are still imported by the new SDK. The existing
+  helpers therefore work unchanged; only the installer/SDK pins were added.
+- Fresh sandboxed installation and SDK/bridge deployment: passed (twice).
+- Diagnostics (OpenCL kernel, rendered OpenGL pixel, synthetic Media
+  Foundation source): passed.
+- App startup: reached HomeState with Direct3D 11 on the RTX 4070; the 35-second
+  smoke test passed with the expected timeout exit.
+- First launch of a fresh install: 4.3.3 runs a one-time migration and then
+  plays an H.264 tutorial video. Without a GStreamer H.264 decoder on the host,
+  Wine reports the missing plug-in and the app closes itself (exit 1); this
+  reproduced on a second fresh install and also with Wine's own `mf.dll` in
+  place of the bridge. Later launches skip the tutorial and run normally.
+  Setup and `doctor` now detect a missing decoder and print the package to
+  install.
+- Not tested: live USB scanning with 4.3.3, and whether the blue-laser OpenCL
+  fix still matches 4.3.3's kernel (its source is not stored as plain text in
+  the installed files, so it can only be checked during a scan).
+
+A user has since scanned with 4.3.3 and a Pika on Kubuntu 26.10. Two of their USB
+sessions (18 November 2026) logged `Blue-laser compatibility: exact program
+fingerprint matched`, so the kernel the OpenCL fix targets is unchanged in 4.3.3.
+
+## CrealityScan 4.3.5, updating, and launching without a scanner — 27 December 2026
+
+Linux 7.0, KDE Plasma (Wayland), NVIDIA GeForce RTX 5060 laptop GPU alongside AMD
+Radeon 780M graphics (PRIME offload), desktop display, prebuilt helpers-v1, no
+scanner connected.
+
+- The 4.3.5 installer (built 8 December 2026) was downloaded from Creality's site.
+  Its `OrbbecSDK.dll` keeps all 665 names the forwarder was generated from. It has
+  the six 4.3.3 additions and two more (`ob_create_context_with_config_data` and
+  the matching C++ constructor). `lib_orbbec_scan.dll` is still the only importer
+  and uses none of the eight. All 16 functions the device-tree bridge hooks are
+  still imported. The existing helpers therefore work unchanged.
+- Fresh sandboxed installation, SDK/bridge deployment and diagnostics (OpenCL
+  kernel, rendered OpenGL pixel, synthetic Media Foundation source): passed.
+- USB launch with no Pika connected: 4.3.5 and 4.3.3 both opened to the home page
+  showing "Scanner Disconnected" on Direct3D 11, and exited with code 0 when
+  closed. A second launch while open was refused with a readable message.
+- `update` from 4.3.3 to 4.3.5, on a copy of a real install with one 1.3 GB
+  project: every file in the old install and in Projects had the same checksum
+  afterwards, and the projects backup was identical. 4.3.5 listed the project and
+  opened it, and kept the app settings. Pointing `data_dir` back at the old
+  install started 4.3.3 with the project still listed.
+- Pointer alignment: from the second launch on, KWin (1.6 scale) added a 44-pixel
+  title bar to the app's borderless window. Wine still placed the client area at the
+  top of the screen (client `(0,0)-(2560,1514)`, visible `(0,44)-(2560,1514)`), so
+  the app saw the pointer 44 pixels below where it was. 4.3.3's logs show the same
+  1470/1514-pixel resize. With `Decorated=N` for the app, set by `run-wine.sh`, the
+  window, client and visible areas match and small buttons respond where drawn.
+- Not tested: live USB scanning with 4.3.5, and whether the blue-laser OpenCL fix
+  still matches its kernel.
