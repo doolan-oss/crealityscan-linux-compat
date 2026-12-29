@@ -92,10 +92,14 @@ def sandbox(c,log,e,*,display=None,gpu=True,network=False,devices=(),installer=F
     if network and not c.get('allow_host_network',False):
         raise RuntimeError('Wi-Fi shares host network services and abstract sockets. Read SECURITY.md and explicitly set allow_host_network=true to opt in.')
     # Empty mount namespace: no host home, /etc secrets, /run sockets or root bind.
-    cmd=['bwrap','--die-with-parent','--new-session','--unshare-pid','--unshare-ipc',
+    cmd=['bwrap','--die-with-parent','--new-session','--unshare-pid',
          '--unshare-uts','--unshare-net','--tmpfs','/',
          '--ro-bind','/usr','/usr','--dev','/dev','--proc','/proc',
          '--tmpfs','/tmp','--tmpfs','/run']
+    # Wine passes window images to the X server as System V shared memory IDs. The server
+    # runs outside the sandbox, so with a private IPC namespace the same number can be
+    # another program's memory there, and the app exits with X_ShmPutImage BadValue.
+    if not display:cmd.insert(1,'--unshare-ipc')
     for name in ('bin','sbin','lib','lib64'):
         p=Path('/')/name
         if p.is_symlink():cmd+=['--symlink',os.readlink(p),str(p)]
