@@ -108,6 +108,12 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual((OTTER.pid, OTTER.experimental, OTTER.units_per_camera, OTTER.needs_metadata), ('06da', True, True, False))
         self.assertEqual(models.camera_keys(OTTER), ['0:0', '0:1', '2:0', '2:1', '4:0', '4:1'])
 
+    def test_only_the_otter_lite_basic_replaces_colour_auto_exposure(self):
+        self.assertEqual({k for k, m in models.MODELS.items() if m.colour_auto_exposure}, {'otter-lite-basic'})
+        raw = fakesysfs.descriptors(0x0c09, None, per_camera=fakesysfs.OTTER_UNITS)
+        e = models.environment(models.MODELS['otter-lite-basic'], raw)
+        self.assertEqual(e['PIKA_COLOUR_AUTO_EXPOSURE'], '2')
+
     def test_otter_cameras_each_get_their_own_extension_units(self):
         e = models.environment(OTTER, fakesysfs.descriptors(0x06da, None, per_camera=fakesysfs.OTTER_UNITS))
         self.assertEqual(set(e) - TWO_CAMERA_KEYS, {'PIKA_MODES_2', 'PIKA_CAMERAS', 'PIKA_XU_0', 'PIKA_XU_1', 'PIKA_XU_2',
