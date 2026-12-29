@@ -139,6 +139,13 @@ def report(root=Path('/sys/bus/usb/devices'), v4l=Path('/sys/class/video4linux')
     return '\n'.join(out)
 
 
+def known_attached(root=Path('/sys/bus/usb/devices')):
+    """Names of supported models on the USB bus, whether or not Linux has set up their cameras."""
+    from models import BY_PID
+    return [BY_PID[read(d/'idProduct')].name for d in scanners(root)
+            if read(d/'idVendor') == ORBBEC_VID and read(d/'idProduct') in BY_PID]
+
+
 def other_scanners(root=Path('/sys/bus/usb/devices')):
     """Connected Orbbec-made devices that are not a known model (see models.py)."""
     return [f'{read(d/"product") or "unknown scanner"} (USB {read(d/"idVendor")}:{read(d/"idProduct")})'
