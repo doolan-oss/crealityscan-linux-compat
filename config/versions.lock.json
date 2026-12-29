@@ -38,8 +38,8 @@
   ],
   "runner_tree_sha256": "bf7464300c5fdb75dfb01c954a2201c68388a44ce70189b81df63dbacc753ab4",
   "helpers": {
-    "version": "helpers-v1",
-    "url": "https://github.com/doolan-oss/crealityscan-linux-compat/releases/download/helpers-v1/crealityscan-helpers-v1.tar.gz",
-    "sha256": "cc46f66e4531013081c022602c0e6909875dda07de0538a2dffec45c39e4cd1b"
+    "version": "helpers-v4",
+    "url": "https://github.com/doolan-oss/crealityscan-linux-compat/releases/download/helpers-v4/crealityscan-helpers-v4.tar.gz",
+    "sha256": "aff9c69422e523ea11e87890197c3b9bb103b346eac85e2682e8f579549635b1"
   }
 }
