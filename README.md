@@ -40,7 +40,7 @@ before relying on it.
    Your GPU also needs a Vulkan driver and an OpenCL driver. On AMD, the tested
    OpenCL driver is ROCm (`rocm-opencl-runtime` on Arch/CachyOS). On NVIDIA, use
    the proprietary driver with its OpenCL support (`opencl-nvidia` on Arch).
-   On laptops with both Intel and NVIDIA graphics, setup selects the NVIDIA GPU.
+   On laptops that also have Intel or AMD graphics, setup selects the NVIDIA GPU.
    AMD GPUs without ROCm (for example integrated Radeon graphics) can use Mesa's
    Rusticl OpenCL driver with extra settings; see
    [docs/SETUP.md](docs/SETUP.md#configure-fish-and-bash-compatible).
@@ -92,6 +92,9 @@ command prints where it is and how to go back to it.
   To import a model, copy it into that folder first.
 - **Startup:** if the window opens behind other windows, click it. The app pauses
   loading while it is in the background.
+- **Fusion fails with `0x32620101`** (seen on a 4 GB NVIDIA card, Standard at
+  0.10 mm): in the app's Settings > Preference, set **GPU Preference** to your GPU
+  instead of Auto Select.
 - **Setup stopped with an error?** Fix the cause and run setup again. A
   half-finished install is moved aside to `data.previous-…` automatically
   (delete it once setup finishes); your scans are not touched.

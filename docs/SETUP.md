@@ -146,7 +146,8 @@ entries in `environment` using values measured on your machine:
 - `RUSTICL_ENABLE`: `radeonsi` only if deliberately testing Rusticl.
 - `__NV_PRIME_RENDER_OFFLOAD` (`1`) and `__GLX_VENDOR_LIBRARY_NAME` (`nvidia`):
   render on the NVIDIA GPU of a laptop that also has Intel or AMD graphics.
-  `setup` sets both when it detects that combination.
+  Both are set at every launch when that combination is detected; set
+  `__NV_PRIME_RENDER_OFFLOAD` to `0` here to turn that off.
 - `HSA_ENABLE_SDMA`: AMD's DMA copy engines. Defaults to 1 for RX 9000 cards, where
   laser scanning is much slower without them, and to 0 for others, because the RX
   6800 XT hit a memory fault with them. Try 0 if scanning crashes the graphics driver. This affects this app process, not the desktop.
@@ -241,7 +242,8 @@ identity is clearly labelled and is not scanner detection. Smoke starts the
 installed app for 35 seconds, checks the Unity log for Direct3D/HomeState, then
 terminates only this sandbox's Wine session. A successful smoke test establishes
 startup, not responsiveness or scanning. These commands expose no scanner and
-have no network access. Their temporary windows may appear on your desktop.
+have no network access. Their temporary windows may appear on your desktop. When a
+check fails, diagnose and setup print the reason it gave.
 Unity pauses startup while its window is in the background, so smoke can report
 NOT CONFIRMED if the window opens without focus; click the window and rerun.
 
@@ -287,6 +289,7 @@ scanner network credentials or personal paths; do not publish them unreviewed.
 `python3 scripts/creality.py logs` saves the newest USB session's logs (launcher
 and app) to one zip file in your home folder, with scanner serial numbers, Wi-Fi
 names and passwords, and your home folder path replaced; check it before sharing.
+It also includes the logs of the installer or a setup check if its last run failed.
 Close the app normally before unplugging or switching launchers. Reliability
 limits and hardware acceptance still needed are in LIMITATIONS.md.
 

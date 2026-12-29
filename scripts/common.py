@@ -88,6 +88,21 @@ def sdma_default(gpu_name):
     dense scan. RX 9000 cards need them: without, each small copy takes 0.7 ms and laser scanning is slow."""
     return '1' if re.search(r'\bRX 90\d0\b',gpu_name) else '0'
 
+def other_gpu_present(drm=Path('/sys/class/drm')):
+    """True when an Intel or AMD GPU is also present, e.g. a hybrid laptop."""
+    for card in drm.glob('card*'):
+        try:
+            if card.name[4:].isdigit() and (card/'device/vendor').read_text().strip() in ('0x8086','0x1002'):return True
+        except OSError:continue
+    return False
+
+def prime_offload(gpu_name):
+    """On hybrid laptops apps render on the Intel/AMD GPU unless PRIME render offload is requested for
+    the NVIDIA one. Checked at every launch, as the laptop's graphics mode can change after setup."""
+    if 'nvidia' in gpu_name.lower() and other_gpu_present():
+        return {'__NV_PRIME_RENDER_OFFLOAD':'1','__GLX_VENDOR_LIBRARY_NAME':'nvidia'}
+    return {}
+
 def environment(c,log,backend='disabled'):
     # Avoid inherited prefixes, preloads or overrides accidentally affecting other apps.
     e={'PATH':'/usr/bin:/bin','WINEPREFIX':str(c['prefix']),'WINEARCH':'win64',
@@ -95,6 +110,7 @@ def environment(c,log,backend='disabled'):
        'WINEDLLOVERRIDES':'opencl=b;winemenubuilder.exe=d;msvcp140,msvcp140_1,vcruntime140,vcruntime140_1,concrt140=n,b;d3d11,dxgi=n;mf=n;mfstock=b,n;OrbbecSDK=n',
        'WINEDEBUG':'-all','WINEFSYNC':'1','PROTON_NO_NTSYNC':'1','HSA_ENABLE_SDMA':sdma_default(c['gpu_name']),
        'PIKA_CAMERA_BACKEND':backend,'PIKA_CAPTURE_OUTPUT':str(log),'DXVK_LOG_PATH':str(log)}
+    e.update(prime_offload(c['gpu_name']))
     e.update(c.get('environment',{}))
     preload=[]
     if c['blue_laser_fix']:preload.append(str(RUNTIME_ROOT/'build/usb-opencl.so'));e['CREALITY_BLUE_LASER_FIX']='1'

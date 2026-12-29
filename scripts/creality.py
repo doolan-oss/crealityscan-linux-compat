@@ -80,14 +80,24 @@ def install(c):
 def verify_install(c):
     return verify_installation(c,verify_build())
 
+def probe_output(log):
+    """What a failed check printed: its GPU lines and the reason, else the end of its log."""
+    try:lines=[x.strip() for x in stateio.read_text(log/'wine.log').splitlines() if x.strip()]
+    except (OSError,ValueError):return ['(no output)']
+    return [x for x in lines if x.startswith(('GL_RENDERER=','GPU: ','AMD board: ','FAIL'))] if any(x.startswith('FAIL') for x in lines) \
+        else lines[-5:] or ['(no output)']
+
 def diagnose(c):
     dependencies(c);lock=owned(c);verify_install(c)
-    diag=c['prefix']/'drive_c/diagnostics';results={}
+    diag=c['prefix']/'drive_c/diagnostics';results={};logs={}
     for name,backend,extra in [('opencl-probe.exe','disabled',{}),('graphics-probe.exe','disabled',{}),('bridge-probe.exe','synthetic',{'PIKA_TEST_DLL':'mf.dll'})]:
-        log=logdir(c,name);results[name]=wine(c,log,[winpath(diag/name)],backend=backend,extra=extra,workdir=diag)
+        log=logs[name]=logdir(c,name);results[name]=wine(c,log,[winpath(diag/name)],backend=backend,extra=extra,workdir=diag)
     failed=[n for n,code in results.items() if code]
-    if failed:raise RuntimeError(f'Diagnostic failure: {", ".join(failed)}. Logs: {c["data_dir"]/"logs"}. '
-                                 f'If the GPU check failed, set gpu_name in the config to your GPU model (now "{c["gpu_name"]}")')
+    if failed:
+        for name in failed:print(f'\n{name} failed:',*probe_output(logs[name]),sep='\n  ',flush=True)
+        raise RuntimeError(f'Diagnostic failure: {", ".join(failed)}. Logs: {c["data_dir"]/"logs"}. '
+                           f'If the GPU check failed, set gpu_name in the config to your GPU model (now "{c["gpu_name"]}"). '
+                           'To report it, run "python3 scripts/creality.py logs" and attach the zip')
     print('PASSED: Windows GPU OpenCL kernel, rendered OpenGL pixel, synthetic MF source. No scanner was exposed.')
 
 def prepare_exports(c):
@@ -190,7 +200,7 @@ def main():
     sub.add_parser('survey',help='describe connected Creality scanners for a hardware report (read-only)')
     p=sub.add_parser('experimental',help='list scanner models with experimental USB support, or turn one on')
     p.add_argument('model',nargs='?',help='for example sermoon-s1');p.add_argument('--off',action='store_true',help='turn it off again')
-    sub.add_parser('logs',help='save the latest USB session\'s logs to one zip file for a bug report (serial numbers removed)')
+    sub.add_parser('logs',help='save the latest USB session\'s logs, and those of a failed setup check, to one zip file for a bug report (serial numbers removed)')
     p=sub.add_parser('fetch',help='download the pinned Wine runner and DXVK');p.add_argument('--dir',type=Path,default=onboard.data_home()/'crealityscan-linux/runtime')
     p=sub.add_parser('configure');p.add_argument('--runner',required=True);p.add_argument('--installer',required=True);p.add_argument('--dxvk-dir',required=True);p.add_argument('--data-dir',required=True)
     for cmd in ('doctor','install','diagnose','smoke'):sub.add_parser(cmd)

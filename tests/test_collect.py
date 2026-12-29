@@ -62,6 +62,32 @@ class CollectTests(unittest.TestCase):
         frames = files['launch-20261021-174547-065691-usb/frames.log']
         self.assertTrue(frames.startswith('[first 14 bytes left out]') and frames.endswith('END\n'))
 
+    def test_failed_setup_steps_included(self):
+        logs = self.c['data_dir']/'logs'
+        for name, code, text in (('20261021-080000-000001-graphics-probe.exe', '1', 'old failure'),
+                                 ('20261021-090000-000001-graphics-probe.exe', '1', f'FAIL renderer {Path.home()}/x'),
+                                 ('20261021-080000-000001-bridge-probe.exe', '1', 'since fixed'),
+                                 ('20261021-090000-000001-bridge-probe.exe', '0', 'PASS'),
+                                 ('20261021-070000-000001-install', '0', 'installed')):
+            (logs/name).mkdir()
+            (logs/name/'exit-code.txt').write_text(code + '\n'); (logs/name/'wine.log').write_text(text)
+        target, _, _ = collect.collect(self.c, [], self.root)
+        with zipfile.ZipFile(target) as z:
+            failed = {n: z.read(n).decode() for n in z.namelist() if n.startswith('failed-')}
+        # The OpenCL check from setUp left an empty folder: interrupted, nothing to add.
+        self.assertEqual(sorted(failed), ['failed-20261021-090000-000001-graphics-probe.exe/exit-code.txt',
+                                          'failed-20261021-090000-000001-graphics-probe.exe/wine.log'])
+        self.assertIn('FAIL renderer ~/x', ''.join(failed.values()))
+
+    def test_probe_output(self):
+        import creality
+        log = self.root/'probe'; log.mkdir()
+        self.assertEqual(creality.probe_output(log), ['(no output)'])
+        (log/'wine.log').write_text('fsync: up and running.\nGL_RENDERER=AMD Radeon 680M\r\nGL_VENDOR=AMD\r\nFAIL configured GPU renderer\r\n')
+        self.assertEqual(creality.probe_output(log), ['GL_RENDERER=AMD Radeon 680M', 'FAIL configured GPU renderer'])
+        (log/'wine.log').write_text(''.join(f'line {i}\n' for i in range(9)))
+        self.assertEqual(creality.probe_output(log), [f'line {i}' for i in range(4, 9)])
+
     def test_logs_and_experimental_commands(self):
         import json, subprocess
         config = self.root/'config.json'

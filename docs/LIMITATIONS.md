@@ -12,8 +12,9 @@ passed live USB scanning in every mode the user tried, at about 80–90 FPS in
 Laser Lines mode, the same as the earlier install. Prebuilt helpers are built
 on Ubuntu 24.04 and need glibc 2.39 or newer; GPU detection in setup picks one GPU and can be overridden with
 `--gpu-name`. NVIDIA: one user's T600 laptop GPU (TUXEDO OS, KDE Wayland) passed
-setup and diagnostics with NVIDIA device access and PRIME offload; scanning on
-NVIDIA is not yet reported, and the RX 6800 XT allocation fix does not apply.
+setup and diagnostics with NVIDIA device access and PRIME offload. Another user's
+T1200 laptop GPU (Ubuntu 26.04, GNOME Wayland) scans with a Pika at about 70 FPS in
+blue laser mode. The RX 6800 XT allocation fix does not apply to NVIDIA.
 USB support covers the Pika (USB ID 2bc5:0c0b). The Sermoon S1 (2bc5:0c06),
 the CR-Scan Otter (2bc5:06da) and the CR-Scan Raptor (2bc5:06a8) have experimental
 profiles built from owners' survey reports, untested on the hardware and off by
@@ -39,6 +40,13 @@ freshly packaged prefix. In the packaged fresh prefix, a short USB Blue Laser
 with markers scan passed preview (approximately 110 FPS reported by the user),
 point-cloud acquisition, mesh generation, STL export and reopening. See
 [VALIDATION.md](VALIDATION.md) for evidence and remaining untested cases.
+
+GPUs with 4 GB: CrealityScan 4.3.2 tests the GPU at startup with a single 1 GiB buffer.
+A user's NVIDIA T1200 refused it (`Can not create buffer: db`, error -61), and Auto
+Select then chose no GPU. Standard fusion at 0.10 mm needs one and failed with
+`0x32620101`; 0.11 mm and coarser worked. Refusing the same buffer on an RX 9070 XT
+gave the same error, and choosing the GPU under Settings > Preference > GPU Preference
+fixed it there, also after a restart. That is not yet confirmed on a 4 GB card.
 
 Known issues: reconnect can leave the SDK in a frame-pairing failure state;
 a physical scanner power cycle recovered one occurrence. Another reconnect
