@@ -253,7 +253,7 @@ python3 scripts/creality.py launch --mode wifi
 
 Use one command at a time. USB mode discovers the actual scanner endpoints and
 serial, verifies access/ownership, and starts private helper processes. Besides
-the Pika, the Creality Sermoon S1, CR-Scan Otter and CR-Scan Raptor have experimental support that is off by default
+the Pika, the Creality Sermoon S1, CR-Scan Otter, CR-Scan Raptor and CR-Scan Ferret SE have experimental support that is off by default
 (`experimental_scanners` in the config); see [USB.md](USB.md). Its
 network namespace is isolated, so it cannot silently fall back to Wi-Fi.
 With no usable scanner connected, USB mode opens the app without one and says so (a

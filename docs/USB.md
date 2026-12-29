@@ -21,6 +21,7 @@ the bridge used before profiles existed.
 | Creality CR-Scan Otter | 2bc5:06da | Experimental, untested; off by default; needs helpers-v3 or newer |
 | Creality Otter Lite Basic | 2bc5:0c09 | Experimental; calibration, scan and export reported by one owner; off by default; needs helpers-v5 or newer |
 | Creality CR-Scan Raptor | 2bc5:06a8 | Experimental, untested; off by default; needs helpers-v5 or newer |
+| Creality CR-Scan Ferret SE | 2bc5:069c | Experimental, scanned by one owner; off by default; needs helpers-v5 or newer |
 
 The Sermoon S1 profile comes from a user's `survey` report: the same interface
 layout and unit-4 extension unit as the Pika, an extra unit 6 (which the SDK is
@@ -65,6 +66,14 @@ owner also found that an ASMedia ASM2142 card behind a VIA VL822 hub dropped
 left-camera frames, so use a port on the mainboard's own USB controller. To try
 it, run `python3 scripts/creality.py experimental raptor`.
 
+The CR-Scan Ferret profile comes from a Ferret SE, whose USB product name is just
+"CR-Scan Ferret"; whether other Ferret models share its product ID is not known.
+Its cameras, formats and extension units are the Otter's, except that unit 12
+lists no controls. Many frames arrive with empty UVC metadata, so, as on the Otter,
+metadata is not required: the frame helper rebuilds the missing timestamps (from
+helpers-v5 on), which took the cameras from about 4 to about 30 fps. Connect it to a USB 3 port. To try it, run
+`python3 scripts/creality.py experimental ferret`.
+
 Each USB launch writes `scanner.txt` (model,
 profile, each camera's extension units and the controls they list, camera
 formats; no serial) beside `wine.log`, `frames.log` (stream requests),
@@ -91,8 +100,8 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2bc5", ATTRS{idProduct}=="0c0b", TAG+="ua
 ```
 
 `config/70-creality-pika.rules` contains these lines and the same two for the
-Sermoon S1 (`0c06`), the CR-Scan Otter (`06da`), the Otter Lite Basic (`0c09`) and the
-CR-Scan Raptor (`06a8`). Desktop sessions usually get camera access automatically,
+Sermoon S1 (`0c06`), the CR-Scan Otter (`06da`), the Otter Lite Basic (`0c09`), the
+CR-Scan Raptor (`06a8`) and the CR-Scan Ferret SE (`069c`). Desktop sessions usually get camera access automatically,
 but not HID access, which is why the rule is needed. Setup and each USB launch
 check that you can open the connected scanner's camera and HID nodes. If you
 can't, they name the blocked nodes and give the command that installs the rule;

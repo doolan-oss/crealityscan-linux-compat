@@ -16,12 +16,14 @@ setup and diagnostics with NVIDIA device access and PRIME offload; scanning on
 NVIDIA is not yet reported, and the RX 6800 XT allocation fix does not apply.
 USB support covers the Pika (USB ID 2bc5:0c0b). The Sermoon S1 (2bc5:0c06),
 the CR-Scan Otter (2bc5:06da) and the CR-Scan Raptor (2bc5:06a8) have experimental
-profiles built from owners' survey reports, untested on the hardware and off by default (see USB.md). The
-Otter Lite Basic (2bc5:0c09) is experimental and off by default too: its owner
-reported calibration, a full scan and export, but the app does not reconnect after
-calibration until reopened, and manual colour exposure is refused. With another Creality scanner
-connected, USB launch opens the app without it and points to
-`creality.py survey`, a read-only report owners can share to help add support.
+profiles built from owners' survey reports, untested on the hardware and off by
+default (see USB.md). Two more are off by default but have been used by one owner
+each. The Otter Lite Basic (2bc5:0c09): calibration, a full scan and export work, but
+the app does not reconnect after calibration until reopened, and manual colour
+exposure is refused. The Ferret SE (2bc5:069c): several scans, with fusion, meshing
+and texture; calibration is untested, and another owner saw a solid white preview.
+With another Creality scanner connected, USB launch opens the app without it and
+points to `creality.py survey`, a read-only report owners can share to help add support.
 Other scanners, firmware, GPU families, OpenCL stacks and app versions are not
 validated by making configuration portable. The allocation change remains
 restricted to AMD gfx1030/RX 6800 XT contexts. Other hardware requires new evidence.

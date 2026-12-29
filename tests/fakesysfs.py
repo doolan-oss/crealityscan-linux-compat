@@ -55,6 +55,12 @@ RAPTOR_SURVEY = """
 # is assumed, and the selector masks are assumptions too.
 RAPTOR_UNITS = OTTER_UNITS
 
+# A Ferret SE's survey: the Otter's formats on nodes from video4, all three cameras
+# sharing one name. Its descriptors list these selectors; unit 12 lists none.
+FERRET_SURVEY = re.sub(r'/dev/video(\d)', lambda m: f'/dev/video{int(m[1]) + 4}',
+                       re.sub(r'Otter (De|IR|RG)', 'Otter', OTTER_SURVEY)).replace('Otter', 'Ferret')
+FERRET_UNITS = (((4, PIKA_GUID, 0x1ffff),), ((8, ORBB_1_GUID, 0x07),), ((12, ORBB_2_GUID, 0x00),))
+
 # Camera nodes and formats of the Sermoon S1, verbatim from the survey in issue #7.
 S1_SURVEY = """
   /dev/video2 "Creality Sermoon S1: Creality S" index 0
@@ -105,8 +111,10 @@ def formats_from_survey(text):
 
 
 def xu(unit, guid, controls):
-    """VC_EXTENSION_UNIT descriptor with one input pin and a one-byte control bitmap."""
-    return bytes([26, 0x24, 0x06, unit]) + guid + bytes([bin(controls).count('1'), 1, 1, 1, controls, 0])
+    """VC_EXTENSION_UNIT descriptor with one input pin and the shortest control bitmap."""
+    size = max(1, (controls.bit_length() + 7)//8)
+    return bytes([25 + size, 0x24, 0x06, unit]) + guid + bytes([bin(controls).count('1'), 1, 1, size]) + \
+        controls.to_bytes(size, 'little') + b'\0'
 
 
 def descriptors(pid, units, rgb_units=None, per_camera=None):
@@ -182,3 +190,9 @@ def otter(root, per_camera=OTTER_UNITS, raw=None):
     """The CR-Scan Otter of issue #10: three cameras, HID at interface 6 (hidraw7)."""
     return scanner(root, 0x06da, 'CR-Scan Otter', ('CR-Scan Otter De', 'CR-Scan Otter IR', 'CR-Scan Otter RG'),
                    serial='OTTER7SERIAL', first_node=0, per_camera=per_camera, raw=raw, revision='0001', hidraw='hidraw7')
+
+
+def ferret(root, per_camera=FERRET_UNITS, raw=None):
+    """A CR-Scan Ferret SE: three cameras sharing one name, nodes from video4, HID hidraw9."""
+    return scanner(root, 0x069c, 'CR-Scan Ferret', 3 * ('CR-Scan Ferret',), serial='FERRET5SERIAL', first_node=4,
+                   per_camera=per_camera, raw=raw, revision='0001', hidraw='hidraw9')
