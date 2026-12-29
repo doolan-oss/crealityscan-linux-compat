@@ -114,6 +114,90 @@ class OnboardTests(unittest.TestCase):
              patch.dict(os.environ, {'HOME': str(self.root/'home')}):
             self.assertIsNone(onboard.find_installer())
 
+    def test_udev_rule_checked_per_scanner_and_line(self):
+        rules = self.root/'rules.d'; rules.mkdir()
+        installed = lambda pid: onboard.udev_rule_installed(pid, (rules, self.root/'missing'))
+        (rules/'70-creality-pika.rules').write_text((ROOT/'config/70-creality-pika.rules').read_text().split('# Creality Sermoon')[0])
+        self.assertTrue(installed('0c0b'))
+        self.assertFalse(installed('0c06'))
+        # A large third-party file that mentions both IDs, but never as one device.
+        (rules/'60-other.rules').write_text('SUBSYSTEM=="usb", ATTRS{idVendor}=="2bc5", ATTRS{idProduct}=="0401", MODE="0666"\n'
+                                            'SUBSYSTEM=="usb", ATTRS{idVendor}=="1234", ATTRS{idProduct}=="0c06", MODE="0666"\n'
+                                            '# ATTRS{idVendor}=="2bc5", ATTRS{idProduct}=="0c06"\n')
+        self.assertFalse(installed('0c06'))
+        (rules/'70-creality-pika.rules').write_text((ROOT/'config/70-creality-pika.rules').read_text())
+        self.assertTrue(installed('0c06'))
+        import models
+        for model in models.MODELS.values():  # every model's camera and HID nodes
+            text = (ROOT/'config/70-creality-pika.rules').read_text()
+            for subsystem in ('usb', 'hidraw'):
+                self.assertIn(f'SUBSYSTEM=="{subsystem}", ', text)
+                self.assertTrue(any(f'SUBSYSTEM=="{subsystem}"' in line and f'=="{model.pid}"' in line for line in text.splitlines()),
+                                (model.key, subsystem))
+        (rules/'70-creality-pika.rules').write_text('SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2BC5", ATTRS{idProduct}=="0C06", TAG+="uaccess"\n')
+        self.assertTrue(installed('0c06'))
+
+    # With a decoder present, so its install hint (also a sudo command) depends on nothing on the host.
+    @patch('onboard.h264_decoder_installed', return_value=True)
+    def test_setup_checks_real_access_of_connected_scanners(self, _decoder):
+        import usb
+        sys.path.insert(0, str(ROOT/'tests'))
+        import fakesysfs
+        fakesysfs.scanner(self.root)
+        denied = lambda node, mode: 'hidraw' not in node
+        def finish(rule_installed):
+            out = io.StringIO()
+            with patch.object(usb, 'V4L', self.root/'class/video4linux'), patch.object(usb, 'HIDRAW', self.root/'class/hidraw'), \
+                 patch('usb.os.access', side_effect=denied), patch('onboard.desktop_entry', return_value=self.root/'entry'), \
+                 patch('onboard.udev_rule_installed', return_value=rule_installed), patch('sys.stdout', out):
+                onboard.finish(self.root/'config.json')
+            return out.getvalue()
+        text = finish(False)
+        self.assertIn('let your user access the scanner (/dev/hidraw10)', text)
+        self.assertIn(onboard.access_command(), text)
+        text = finish(True)
+        self.assertIn('rule is installed, but /dev/hidraw10 is still not accessible. Unplug and replug', text)
+        self.assertIn(onboard.access_command(), text)
+        with patch.object(usb, 'V4L', self.root/'class/video4linux'), patch.object(usb, 'HIDRAW', self.root/'class/hidraw'), \
+             patch('usb.os.access', return_value=True), patch('onboard.desktop_entry', return_value=self.root/'entry'), \
+             patch('onboard.udev_rule_installed', return_value=False), patch('sys.stdout', io.StringIO()) as out:
+            onboard.finish(self.root/'config.json')
+        self.assertNotIn('sudo', out.getvalue())  # access works: nothing to fix
+        _decoder.return_value = False
+        with patch.object(usb, 'V4L', self.root/'class/video4linux'), patch.object(usb, 'HIDRAW', self.root/'class/hidraw'), \
+             patch('usb.os.access', return_value=True), patch('onboard.desktop_entry', return_value=self.root/'entry'), \
+             patch('onboard.udev_rule_installed', return_value=False), patch('sys.stdout', io.StringIO()) as out:
+            onboard.finish(self.root/'config.json')
+        self.assertIn(onboard.H264_HINT, out.getvalue())
+        self.assertNotIn(onboard.access_command(), out.getvalue())
+
+    def test_desktop_notification_escapes_markup(self):
+        import creality
+        with patch('creality.shutil.which', return_value='/usr/bin/notify-send'), patch('creality.sys.stderr') as err, \
+             patch('creality.subprocess.run') as run:
+            err.isatty.return_value = False
+            creality.notify('Scanner access blocked: /dev/hidraw10. Run: sudo cp a b && sudo udevadm control --reload <x>')
+        self.assertEqual(run.call_args[0][0][-1],
+                         'Scanner access blocked: /dev/hidraw10. Run: sudo cp a b &amp;&amp; sudo udevadm control --reload &lt;x&gt;')
+
+    def test_experimental_scanner_setting(self):
+        import creality
+        path = self.root/'config.json'
+        c = json.loads((ROOT/'config/config.example.json').read_text())
+        for key in ('runner', 'installer', 'dxvk_dir', 'data_dir'):
+            c[key] = str(self.root/key)
+        path.write_text(json.dumps(c))
+        creality.experimental(path, 'sermoon-s1', False)
+        self.assertEqual(json.loads(path.read_text())['experimental_scanners'], ['sermoon-s1'])
+        self.assertEqual(common.load(path)['experimental_scanners'], ['sermoon-s1'])
+        creality.experimental(path, 'sermoon-s1', True)
+        self.assertEqual(json.loads(path.read_text())['experimental_scanners'], [])
+        with self.assertRaisesRegex(ValueError, 'choose from: sermoon-s1'):
+            creality.experimental(path, 'pika', False)
+        path.write_text(json.dumps(dict(c, experimental_scanners='sermoon-s1')))
+        with self.assertRaisesRegex(ValueError, 'list of scanner names'):
+            common.load(path)
+
     def test_installer_prefers_first_pinned_release(self):
         downloads = self.root/'Downloads'; downloads.mkdir()
         old = downloads/'CrealityScan_win_4.3.2.exe'; old.write_bytes(b'old installer')
@@ -233,6 +317,37 @@ class RerunTests(unittest.TestCase):
         baseline = integrity.installation_path(c); baseline.parent.mkdir(parents=True); baseline.write_text('{}')
         self.assertIsNone(onboard.set_aside_incomplete(c))  # finished install
         self.assertTrue((c['prefix']/'user-file').exists())
+
+    def test_install_from_earlier_helpers_moved_aside_with_its_baseline(self):
+        c = self.config()
+        common.owned(c, create=True).close()
+        c['prefix'].mkdir(); (c['prefix']/'app.exe').write_text('installed')
+        baseline = integrity.installation_path(c)
+        baseline.write_text(json.dumps({'schema': 2, 'files': {}, 'build': {'mf.dll': 'old'}}))
+        build = self.root/'checkout/build'; build.mkdir(parents=True)
+        (build/'manifest.json').write_text(json.dumps({'mf.dll': 'old'}))
+        with patch.object(onboard, 'ROOT', self.root/'checkout'):
+            self.assertIsNone(onboard.set_aside_outdated(c))  # same helpers: kept
+            (build/'manifest.json').write_text(json.dumps({'mf.dll': 'new'}))
+            aside = onboard.set_aside_outdated(c)
+        self.assertFalse(c['data_dir'].exists() or baseline.exists())
+        self.assertEqual((aside/'prefix/app.exe').read_text(), 'installed')
+        moved = integrity.installation_path({'data_dir': aside})
+        self.assertEqual(json.loads(moved.read_text())['build'], {'mf.dll': 'old'})
+        self.assertIsNone(onboard.set_aside_incomplete(c))
+
+    def test_helpers_from_a_superseded_release_are_replaced(self):
+        build = self.root/'checkout/build'; build.mkdir(parents=True)
+        (build/'mf.dll').write_bytes(b'v1')
+        (build/'manifest.json').write_text(json.dumps({'mf.dll': common.hashlib.sha256(b'v1').hexdigest()}))
+        fetched = []
+        with patch.object(onboard, 'ROOT', self.root/'checkout'), patch('onboard.fetch.helpers', side_effect=fetched.append):
+            with patch.dict(onboard.LOCK, {'helpers': {'version': 'v2', 'supersedes': []}}):
+                onboard.helpers({}, None)
+            self.assertEqual(fetched, [])
+            with patch.dict(onboard.LOCK, {'helpers': {'version': 'v2', 'supersedes': [sha(build/'manifest.json')]}}):
+                onboard.helpers({}, None)
+            self.assertEqual(len(fetched), 1)
 
     def test_baseline_found_in_legacy_checkout_store(self):
         c = self.config()

@@ -14,8 +14,13 @@ on Ubuntu 24.04 and need glibc 2.39 or newer; GPU detection in setup picks one G
 `--gpu-name`. NVIDIA: one user's T600 laptop GPU (TUXEDO OS, KDE Wayland) passed
 setup and diagnostics with NVIDIA device access and PRIME offload; scanning on
 NVIDIA is not yet reported, and the RX 6800 XT allocation fix does not apply.
-USB support covers only the Pika (USB ID 2bc5:0c0b). With another Creality
-scanner connected, USB launch opens the app without it and points to
+USB support covers the Pika (USB ID 2bc5:0c0b). The Sermoon S1 (2bc5:0c06) and
+the CR-Scan Otter (2bc5:06da) have experimental profiles built from owners'
+survey reports, untested on the hardware and off by default (see USB.md). The
+Otter Lite Basic (2bc5:0c09) is experimental and off by default too: its owner
+reported calibration, a full scan and export, but the app does not reconnect after
+calibration until reopened, and manual colour exposure is refused. With another Creality scanner
+connected, USB launch opens the app without it and points to
 `creality.py survey`, a read-only report owners can share to help add support.
 Other scanners, firmware, GPU families, OpenCL stacks and app versions are not
 validated by making configuration portable. The allocation change remains

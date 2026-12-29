@@ -147,6 +147,20 @@ class UpdateTests(unittest.TestCase):
         (self.c['prefix']/update.APP/'part.stl').write_bytes(b'model')
         self.assertIn(str(self.c['prefix']/update.APP/'part.stl'), self.run_update())
 
+    def test_setup_keeps_the_project_list_when_new_helpers_need_a_reinstall(self):
+        aside = self.root/'share/data.previous'
+        def set_aside(c):
+            os.rename(c['data_dir'], aside); return aside
+        def install(c):
+            common.owned(c, create=True).close(); self.make_install(c, b'old sdk')
+        with patch.multiple(creality, install=install, dependencies=DEFAULT, diagnose=DEFAULT), \
+             patch.multiple(onboard, helpers=DEFAULT, set_aside_incomplete=DEFAULT, finish=DEFAULT, find_installer=lambda: None), \
+             patch('onboard.set_aside_outdated', set_aside), contextlib.redirect_stdout(io.StringIO()), \
+             patch('sys.argv', ['creality.py', '--config', str(self.config), 'setup']):
+            creality.main()
+        self.assertEqual((self.c['prefix']/APP_DATA/'projects.dat').read_bytes(), b'["Scan1"]')
+        self.assertTrue((aside/'prefix'/APP_DATA/'projects.dat').is_file())
+
     def test_setup_mentions_the_update(self):
         out = io.StringIO()
         with patch('onboard.find_installer', return_value=self.new_installer), contextlib.redirect_stdout(out):

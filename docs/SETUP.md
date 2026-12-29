@@ -166,9 +166,8 @@ the app's scan log). It changes only that platform's vendor string. Rusticl also
 needs `"RUSTICL_ENABLE": "radeonsi"` and, to hide Mesa's older Clover driver,
 `"OCL_ICD_VENDORS": "/etc/OpenCL/vendors/rusticl.icd"` in `environment`: the
 sandbox does not inherit `/etc/environment`. The helper, `opencl-vendor.so`, needs
-`helpers-v4` or newer, which `setup` downloads for new installs. An install made with
-older helpers needs them replaced: delete the `build` folder, set a new `data_dir` in
-the config and run `setup` again (your scans stay in the exports folder).
+`helpers-v4` or newer. For an install made with older helpers, run `setup` again: it
+updates them and reinstalls the app, keeping your scans, project list and settings.
 
 ## Build and install
 
@@ -198,6 +197,10 @@ interrupted install is preserved and refused on retry: inspect its logs and use
 a **different new data_dir**. Never restore an old prefix over later projects.
 Building changed code after installation also requires a new data directory for
 validation; nothing overwrites an existing user's application.
+`setup` handles this for you when a newer helper release is pinned: it fetches
+it, moves the earlier install aside to `data.previous-…` (nothing is deleted;
+remove it once the new install works), installs afresh and copies over the app's
+project list and settings.
 
 ## Update to a newer CrealityScan
 
@@ -248,13 +251,15 @@ python3 scripts/creality.py launch --mode usb
 python3 scripts/creality.py launch --mode wifi
 ```
 
-Use one command at a time. USB mode discovers the actual Pika endpoints and
-serial, verifies access/ownership, and starts private helper processes. Its
+Use one command at a time. USB mode discovers the actual scanner endpoints and
+serial, verifies access/ownership, and starts private helper processes. Besides
+the Pika, the Creality Sermoon S1 and CR-Scan Otter have experimental support that is off by default
+(`experimental_scanners` in the config); see [USB.md](USB.md). Its
 network namespace is isolated, so it cannot silently fall back to Wi-Fi.
-With no Pika connected, USB mode opens the app without a scanner and says so (a
+With no usable scanner connected, USB mode opens the app without one and says so (a
 desktop notification when started from the menu). The scanner is only looked for
-at launch: to scan, close the app, connect the Pika and launch again. A Pika that
-is connected but cannot be used (missing permissions, busy, or two of them) still
+at launch: to scan, close the app, connect the scanner and launch again. A supported
+scanner that is connected but cannot be used (missing permissions, busy, or two of them) still
 stops the launch with the reason.
 See [USB.md](USB.md) for permissions and cross-checkout locking.
 Wi-Fi mode shares the host network and exposes no scanner USB nodes. Connect
@@ -278,6 +283,9 @@ projects there.
 
 Logs and app settings remain under data_dir. Some application logs can contain
 scanner network credentials or personal paths; do not publish them unreviewed.
+`python3 scripts/creality.py logs` saves the newest USB session's logs (launcher
+and app) to one zip file in your home folder, with scanner serial numbers, Wi-Fi
+names and passwords, and your home folder path replaced; check it before sharing.
 Close the app normally before unplugging or switching launchers. Reliability
 limits and hardware acceptance still needed are in LIMITATIONS.md.
 
