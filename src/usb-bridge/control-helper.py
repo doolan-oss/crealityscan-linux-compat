@@ -157,13 +157,20 @@ class Handler(socketserver.BaseRequestHandler):
                     elif op==11: out=struct.pack('<i',ctrl_get(fd,selector))
                     elif op==12:
                         if selector not in allowed_controls or n!=4: raise OSError(errno.EINVAL,'control bounds')
-                        if selector not in state[ep]['saved']: state[ep]['saved'][selector]=ctrl_get(fd,selector)
+                        saved=state[ep]['saved']; first=selector not in saved
+                        if first: saved[selector]=ctrl_get(fd,selector)
                         value=struct.unpack('<i',payload)[0]
-                        if selector==0x009a0901 and colour_auto and ep==len(nodes)-1:
-                            if value==0: set_colour_auto(fd)
+                        try:
+                            if selector==0x009a0901 and colour_auto and ep==len(nodes)-1:
+                                if value==0: set_colour_auto(fd)
+                                else: ctrl_set(fd,selector,value)
+                                colour['auto']=value==0
                             else: ctrl_set(fd,selector,value)
-                            colour['auto']=value==0
-                        else: ctrl_set(fd,selector,value)
+                        except OSError as e:
+                            # Refused, such as white balance while it is automatic: nothing changed, and
+                            # restoring it would be refused too, which made a normal session end as failed.
+                            if first and e.errno==errno.EACCES: del saved[selector]
+                            raise
                     else: raise OSError(errno.ENOTSUP,'operation')
             except OSError as e: error=e.errno
             declared=bool(state[ep]['declared'].get(unit,0)>>(selector-1)&1) if unit and selector else None

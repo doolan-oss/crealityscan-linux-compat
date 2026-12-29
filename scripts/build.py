@@ -14,7 +14,7 @@ def build(c,portable=False):
     with tempfile.TemporaryDirectory(prefix='.build-',dir=ROOT) as temp:
         tmp=Path(temp)
         flags=['--target=x86_64-w64-mingw32','-D__WINE__','-D__MSVCRT__','-O2','-Wall','-Wextra','-Werror','-Wno-unused-parameter','-fno-stack-protector','-isystem',runner/'include/wine/msvcrt','-isystem',runner/'include/wine/windows']
-        libs=[runner/'lib/wine/x86_64-windows'/('lib'+n+'.a')for n in ('kernel32','ucrtbase','mfplat','mfuuid','uuid','ole32','ws2_32','strmiids','setupapi','cfgmgr32','hid')]
+        libs=[runner/'lib/wine/x86_64-windows'/('lib'+n+'.a')for n in ('kernel32','user32','ucrtbase','mfplat','mfuuid','uuid','ole32','ws2_32','strmiids','setupapi','cfgmgr32','hid')]
         for name in ('bridge','probe','real-frame-probe','sdk-connect-probe','control-probe','sdk-proxy'):
             run(['clang',*flags,'-c',src/(name+'.c'),'-o',tmp/(name+'.obj')])
         for dll,obj,definition in [('pikacam','bridge','pikacam'),('mf','bridge','mf-proxy'),('sdk-proxy','sdk-proxy','sdk-proxy')]:

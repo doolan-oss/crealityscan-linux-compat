@@ -26,7 +26,8 @@ With another Creality scanner connected, USB launch opens the app without it and
 points to `creality.py survey`, a read-only report owners can share to help add support.
 Other scanners, firmware, GPU families, OpenCL stacks and app versions are not
 validated by making configuration portable. The allocation change remains
-restricted to AMD gfx1030/RX 6800 XT contexts. Other hardware requires new evidence.
+restricted to AMD RX 6800 XT (gfx1030) and RX 9000 series (gfx1200, gfx1201) contexts;
+in the latter it was tested on an RX 9070 XT only. Other hardware requires new evidence.
 
 In the original development setup, Wi-Fi infrared capture/fusion/export/reopen,
 blue-laser acquisition, USB preview/acquisition, marker-free preview and Local
