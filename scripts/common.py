@@ -1,5 +1,5 @@
 """Configuration and sandbox boundaries. No shell evaluation of config values."""
-import fcntl,hashlib,json,os,re,subprocess
+import fcntl,functools,hashlib,json,os,re,subprocess,sys
 import integrity
 from integrity import tree_digest, installation_path
 from display import MODES
@@ -96,12 +96,23 @@ def other_gpu_present(drm=Path('/sys/class/drm')):
         except OSError:continue
     return False
 
+PRIME={'__NV_PRIME_RENDER_OFFLOAD':'1','__GLX_VENDOR_LIBRARY_NAME':'nvidia'}
+@functools.cache
+def offload_refused():
+    """True when the desktop refuses an OpenGL context with PRIME render offload. The app would then exit
+    at startup (X_GLXCreateContext BadValue), seen with a laptop switched to its NVIDIA-only mode."""
+    python='/usr/bin/python3' if Path('/usr/bin/python3').exists() else sys.executable
+    env={k:v for k,v in os.environ.items() if k not in ('LD_PRELOAD','LD_LIBRARY_PATH')}
+    try:r=subprocess.run([python,'-I',str(ROOT/'scripts/glxcheck.py')],env={**env,**PRIME},capture_output=True,text=True,timeout=20)
+    except (OSError,subprocess.SubprocessError):return False
+    if r.returncode!=1:return False  # it works, or could not be checked
+    print('NVIDIA render offload is not available in the current graphics mode; starting without it.',flush=True)
+    return True
+
 def prime_offload(gpu_name):
     """On hybrid laptops apps render on the Intel/AMD GPU unless PRIME render offload is requested for
     the NVIDIA one. Checked at every launch, as the laptop's graphics mode can change after setup."""
-    if 'nvidia' in gpu_name.lower() and other_gpu_present():
-        return {'__NV_PRIME_RENDER_OFFLOAD':'1','__GLX_VENDOR_LIBRARY_NAME':'nvidia'}
-    return {}
+    return dict(PRIME) if 'nvidia' in gpu_name.lower() and other_gpu_present() and not offload_refused() else {}
 
 def environment(c,log,backend='disabled'):
     # Avoid inherited prefixes, preloads or overrides accidentally affecting other apps.
@@ -110,8 +121,12 @@ def environment(c,log,backend='disabled'):
        'WINEDLLOVERRIDES':'opencl=b;winemenubuilder.exe=d;msvcp140,msvcp140_1,vcruntime140,vcruntime140_1,concrt140=n,b;d3d11,dxgi=n;mf=n;mfstock=b,n;OrbbecSDK=n',
        'WINEDEBUG':'-all','WINEFSYNC':'1','PROTON_NO_NTSYNC':'1','HSA_ENABLE_SDMA':sdma_default(c['gpu_name']),
        'PIKA_CAMERA_BACKEND':backend,'PIKA_CAPTURE_OUTPUT':str(log),'DXVK_LOG_PATH':str(log)}
+    own=dict(c.get('environment',{}))
+    # Earlier versions of setup saved these two in the config; decide at launch instead.
+    if 'nvidia' in c['gpu_name'].lower() and all(own.get(k)==v for k,v in PRIME.items()):
+        for k in PRIME:del own[k]
     e.update(prime_offload(c['gpu_name']))
-    e.update(c.get('environment',{}))
+    e.update(own)
     preload=[]
     if c['blue_laser_fix']:preload.append(str(RUNTIME_ROOT/'build/usb-opencl.so'));e['CREALITY_BLUE_LASER_FIX']='1'
     if c['device_memory_fix']:preload.append(str(RUNTIME_ROOT/'build/dgg-device-memory.so'));e['CREALITY_DGG_DEVICE_MEMORY']='1'

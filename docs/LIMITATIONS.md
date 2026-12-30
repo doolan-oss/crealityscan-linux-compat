@@ -15,11 +15,13 @@ on Ubuntu 24.04 and need glibc 2.39 or newer; GPU detection in setup picks one G
 setup and diagnostics with NVIDIA device access and PRIME offload. Another user's
 T1200 laptop GPU (Ubuntu 26.04, GNOME Wayland) scans with a Pika at about 70 FPS in
 blue laser mode. The RX 6800 XT allocation fix does not apply to NVIDIA.
-USB support covers the Pika (USB ID 2bc5:0c0b). The Sermoon S1 (2bc5:0c06),
-the CR-Scan Otter (2bc5:06da) and the CR-Scan Raptor (2bc5:06a8) have experimental
+USB support covers the Pika (USB ID 2bc5:0c0b). The Sermoon S1 (2bc5:0c06)
+and the CR-Scan Raptor (2bc5:06a8) have experimental
 profiles built from owners' survey reports, untested on the hardware and off by
-default (see USB.md). Two more are off by default but have been used by one owner
-each. The Otter Lite Basic (2bc5:0c09): calibration, a full scan and export work, but
+default (see USB.md). Three more are off by default but have been used by one owner
+each. The CR-Scan Otter (2bc5:06da): an infrared scan at 29-30 fps with fusion, meshing
+and texture, in 4.3.2 on an RTX 3060 laptop GPU (Linux Mint 22.3); part of the texture
+was doubled, cause not known, and calibration is unreported. The Otter Lite Basic (2bc5:0c09): calibration, a full scan and export work, but
 the app does not reconnect after calibration until reopened, and manual colour
 exposure is refused. The Ferret SE (2bc5:069c): several scans, with fusion, meshing
 and texture; calibration is untested, and another owner saw a solid white preview.

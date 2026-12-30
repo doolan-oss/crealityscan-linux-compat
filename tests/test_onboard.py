@@ -276,7 +276,8 @@ class NvidiaTests(unittest.TestCase):
         c = {'prefix': self.root, 'blue_laser_fix': False, 'device_memory_fix': False}
         for gpu, hybrid, expected in (('NVIDIA T600 Laptop GPU', True, '1'), ('NVIDIA T600 Laptop GPU', False, None),
                                       ('AMD Radeon RX 6800 XT', True, None)):
-            with self.subTest(gpu=gpu, hybrid=hybrid), patch('common.other_gpu_present', return_value=hybrid):
+            with self.subTest(gpu=gpu, hybrid=hybrid), patch('common.other_gpu_present', return_value=hybrid), \
+                 patch('common.offload_refused', return_value=False):
                 # Worked out at launch, so a config from before a graphics mode change still works.
                 env = common.environment({**c, 'gpu_name': gpu}, self.root)
                 self.assertEqual(env.get('__NV_PRIME_RENDER_OFFLOAD'), expected)
@@ -284,6 +285,34 @@ class NvidiaTests(unittest.TestCase):
                 own = {'__NV_PRIME_RENDER_OFFLOAD': '0'}
                 self.assertEqual(common.environment({**c, 'gpu_name': gpu, 'environment': own}, self.root)
                                  ['__NV_PRIME_RENDER_OFFLOAD'], '0')
+
+    def test_prime_offload_dropped_when_desktop_refuses_it(self):
+        gpu = 'NVIDIA GeForce RTX 3060 Laptop GPU'
+        c = {'prefix': self.root, 'blue_laser_fix': False, 'device_memory_fix': False, 'gpu_name': gpu}
+        with patch('common.other_gpu_present', return_value=True):
+            for saved in ({}, dict(common.PRIME)):  # setup used to save both in the config
+                for refused in (True, False):
+                    with self.subTest(saved=saved, refused=refused), patch('common.offload_refused', return_value=refused):
+                        env = common.environment({**c, 'environment': {**saved, 'DRI_PRIME': '1'}}, self.root)
+                        self.assertEqual({k: env[k] for k in common.PRIME if k in env}, {} if refused else common.PRIME)
+                        self.assertEqual(env['DRI_PRIME'], '1')
+
+    def test_offload_check_only_trusts_a_clear_refusal(self):
+        import subprocess
+        self.addCleanup(common.offload_refused.cache_clear)
+        for outcome, refused in ((1, True), (0, False), (3, False), (-11, False),
+                                 (subprocess.TimeoutExpired('x', 1), False), (OSError(), False)):
+            with self.subTest(outcome=outcome), patch('common.subprocess.run') as run:
+                run.side_effect = [outcome if isinstance(outcome, Exception) else subprocess.CompletedProcess([], outcome)]
+                common.offload_refused.cache_clear()
+                self.assertEqual(common.offload_refused(), refused)
+                self.assertEqual(run.call_args.kwargs['env']['__GLX_VENDOR_LIBRARY_NAME'], 'nvidia')
+
+    def test_offload_check_without_a_display(self):
+        import subprocess
+        env = {k: v for k, v in os.environ.items() if k != 'DISPLAY'}
+        r = subprocess.run([sys.executable, '-I', str(ROOT/'scripts/glxcheck.py')], env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
 
 
 class RerunTests(unittest.TestCase):

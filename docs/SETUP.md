@@ -146,7 +146,8 @@ entries in `environment` using values measured on your machine:
 - `RUSTICL_ENABLE`: `radeonsi` only if deliberately testing Rusticl.
 - `__NV_PRIME_RENDER_OFFLOAD` (`1`) and `__GLX_VENDOR_LIBRARY_NAME` (`nvidia`):
   render on the NVIDIA GPU of a laptop that also has Intel or AMD graphics.
-  Both are set at every launch when that combination is detected; set
+  Both are set at every launch when that combination is detected and the desktop
+  accepts them (it may not in a laptop's NVIDIA-only mode). Set
   `__NV_PRIME_RENDER_OFFLOAD` to `0` here to turn that off.
 - `HSA_ENABLE_SDMA`: AMD's DMA copy engines. Defaults to 1 for RX 9000 cards, where
   laser scanning is much slower without them, and to 0 for others, because the RX

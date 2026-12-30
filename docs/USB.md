@@ -18,7 +18,7 @@ the bridge used before profiles existed.
 |---|---|---|
 | Creality Pika | 2bc5:0c0b | Supported |
 | Creality Sermoon S1 | 2bc5:0c06 | Experimental, untested; off by default |
-| Creality CR-Scan Otter | 2bc5:06da | Experimental, untested; off by default; needs helpers-v3 or newer |
+| Creality CR-Scan Otter | 2bc5:06da | Experimental, scanned by one owner; off by default; needs helpers-v3 or newer |
 | Creality Otter Lite Basic | 2bc5:0c09 | Experimental; calibration, scan and export reported by one owner; off by default; needs helpers-v5 or newer |
 | Creality CR-Scan Raptor | 2bc5:06a8 | Experimental, untested; off by default; needs helpers-v5 or newer |
 | Creality CR-Scan Ferret SE | 2bc5:069c | Experimental, scanned by one owner; off by default; needs helpers-v5 or newer |
