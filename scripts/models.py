@@ -85,7 +85,7 @@ MODELS = {m.key: m for m in (
               OTTER_MONO, OTTER_MONO,
               decoded((*(('YUYV', w, h, OTTER_RATES) for w, h in OTTER_COLOUR_SIZES),
                        *(('MJPG', w, h, OTTER_RATES) for w, h in OTTER_COLOUR_SIZES)))),
-          experimental=True, note='untested: no Otter owner has reported a scan yet',
+          experimental=True, note='a full scan reported by one owner',
           units_per_camera=True, needs_metadata=False),
     # From a survey of the hardware on USB 3: the Otter's interface layout
     # and units. The SDK lists 0c09 by name, next to 0c04 and 06da.

@@ -116,8 +116,8 @@ To uninstall, delete `~/.local/share/crealityscan-linux`,
 
 The **Creality Pika** is supported. The **Otter Lite Basic**,
 **CR-Scan Ferret SE**, **Sermoon S1**, **CR-Scan Otter** and **CR-Scan Raptor** have
-experimental support; so far one owner each has reported full scans with the Otter
-Lite Basic and the Ferret SE. If you have one, run
+experimental support; so far one owner each has reported full scans with the Otter,
+the Otter Lite Basic and the Ferret SE. If you have one, run
 `python3 scripts/creality.py experimental` to see its name, turn it on once with, for
 example, `python3 scripts/creality.py experimental raptor`, and start CrealityScan,
 then run `python3 scripts/creality.py logs` and attach the zip file it saves to
